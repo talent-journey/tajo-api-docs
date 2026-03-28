@@ -4,6 +4,12 @@ x-tagGroups:
   tags:
     - Employees
     - Assets
+- name: Organization
+  tags:
+    - Sub Companies
+    - Work Sites
+    - Divisions
+    - Units
 - name: Career
   tags:
     - Job Postings
@@ -13,7 +19,7 @@ x-tagGroups:
     - Custom Attributes
 info:
   title: Tajo API
-  version: 1.0.2  # Increment this with each deployment
+  version: 1.0.7  # Increment this with each deployment
   x-logo:
     url: "logo.png"
 
@@ -361,6 +367,222 @@ paths:
                     name: Emmy Agostini
                 - "…": "…"
 
+  /sub_companies:
+    get:
+      summary: List all sub companies
+      description: Retrieve a list of all sub companies (business units) in the organization
+      tags:
+        - Sub Companies
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SubCompany'
+              example:
+                - id: "ab123456-7890-1234-5678-9abcdef01234"
+                  name: "Tajo GmbH"
+                  created_at: "2024-01-15T10:30:00.000+01:00"
+                  updated_at: "2024-03-20T14:22:00.000+01:00"
+                - "…": "…"
+
+  /sub_companies/{id}:
+    get:
+      summary: Retrieve a sub company
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier of the sub company
+          schema:
+            type: string
+      tags:
+        - Sub Companies
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubCompany'
+              example:
+                id: "ab123456-7890-1234-5678-9abcdef01234"
+                name: "Tajo GmbH"
+                created_at: "2024-01-15T10:30:00.000+01:00"
+                updated_at: "2024-03-20T14:22:00.000+01:00"
+        '404':
+          $ref: '#/components/responses/404'
+
+  /work_sites:
+    get:
+      summary: List all work sites
+      description: Retrieve a list of all work sites/locations in the organization
+      tags:
+        - Work Sites
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WorkSite'
+              example:
+                - id: "cd567890-1234-5678-9abc-def012345678"
+                  name: "Berlin Office"
+                  code: "BER-001"
+                  sub_company:
+                    id: "ab123456-7890-1234-5678-9abcdef01234"
+                    name: "Tajo GmbH"
+                  created_at: "2024-01-15T10:30:00.000+01:00"
+                  updated_at: "2024-03-20T14:22:00.000+01:00"
+                - "…": "…"
+
+  /work_sites/{id}:
+    get:
+      summary: Retrieve a work site
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier of the work site
+          schema:
+            type: string
+      tags:
+        - Work Sites
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkSite'
+              example:
+                id: "cd567890-1234-5678-9abc-def012345678"
+                name: "Berlin Office"
+                code: "BER-001"
+                sub_company:
+                  id: "ab123456-7890-1234-5678-9abcdef01234"
+                  name: "Tajo GmbH"
+                created_at: "2024-01-15T10:30:00.000+01:00"
+                updated_at: "2024-03-20T14:22:00.000+01:00"
+        '404':
+          $ref: '#/components/responses/404'
+
+  /divisions:
+    get:
+      summary: List all divisions
+      description: Retrieve a list of all divisions/departments in the organization
+      tags:
+        - Divisions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Division'
+              example:
+                - id: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+                  name: "Marketing"
+                  position: 1
+                  created_at: "2024-01-15T10:30:00.000+01:00"
+                  updated_at: "2024-03-20T14:22:00.000+01:00"
+                - "…": "…"
+
+  /divisions/{id}:
+    get:
+      summary: Retrieve a division
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier of the division
+          schema:
+            type: string
+      tags:
+        - Divisions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Division'
+              example:
+                id: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+                name: "Marketing"
+                position: 1
+                created_at: "2024-01-15T10:30:00.000+01:00"
+                updated_at: "2024-03-20T14:22:00.000+01:00"
+        '404':
+          $ref: '#/components/responses/404'
+
+  /units:
+    get:
+      summary: List all units
+      description: Retrieve a list of all organizational units in the organization
+      tags:
+        - Units
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Unit'
+              example:
+                - id: "ef901234-5678-9abc-def0-123456789012"
+                  name: "Product Development"
+                  description: "Main product development unit"
+                  sub_company:
+                    id: "ab123456-7890-1234-5678-9abcdef01234"
+                    name: "Tajo GmbH"
+                  parent: null
+                  created_at: "2024-01-15T10:30:00.000+01:00"
+                  updated_at: "2024-03-20T14:22:00.000+01:00"
+                - "…": "…"
+
+  /units/{id}:
+    get:
+      summary: Retrieve a unit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier of the unit
+          schema:
+            type: string
+      tags:
+        - Units
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unit'
+              example:
+                id: "ef901234-5678-9abc-def0-123456789012"
+                name: "Product Development"
+                description: "Main product development unit"
+                sub_company:
+                  id: "ab123456-7890-1234-5678-9abcdef01234"
+                  name: "Tajo GmbH"
+                parent: null
+                created_at: "2024-01-15T10:30:00.000+01:00"
+                updated_at: "2024-03-20T14:22:00.000+01:00"
+        '404':
+          $ref: '#/components/responses/404'
+
 components:
   examples:
     Employee:
@@ -400,20 +622,45 @@ components:
       birthplace: null
       social_security_number: null
       stage: employee
+      employment: full_time
       created_at: "2025-07-22T16:15:52.568+02:00"
       updated_at: "2025-07-27T10:18:42.382+02:00"
+      supervisor:
+        id: "9c4d5145-7622-4384-8903-fae83500d736"
+        first_name: "Max"
+        name: "Mustermann"
+        employee_number: "001"
+      buddy:
+        id: "7f123456-7890-1234-5678-9abcdef01234"
+        first_name: "Anna"
+        name: "Schmidt"
+        employee_number: "042"
+      division:
+        id: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+        name: "Marketing"
+      sub_company:
+        id: "ab123456-7890-1234-5678-9abcdef01234"
+        name: "Tajo GmbH"
+      work_site:
+        id: "cd567890-1234-5678-9abc-def012345678"
+        name: "Berlin Office"
+      units:
+        - id: "ef901234-5678-9abc-def0-123456789012"
+          name: "Product Development"
+        - id: "f3456789-0123-4567-89ab-cdef01234567"
+          name: "Engineering"
       custom_attributes:
         custom_66b45c:
           value: emmy@example.com
-          kind: string
+          type: string
           name: E-mail (private)
         custom_7721d7:
           value: "100"
-          kind: string
+          type: string
           name: Cost Center
         custom_b2333c:
           value: true
-          kind: boolean
+          type: boolean
           name: Accepted DSGVO
     Asset:
       id: fe97437c-37c0-4cf1-9e26-564d2560f7e9
@@ -537,6 +784,89 @@ components:
           enum: [hiree, rookie, employee, leaver, alumni]
           description: "The current stage of the employee in the company"
           example: "employee"
+        employment:
+          type: string
+          description: "The employment status/type of the employee"
+          example: "full_time"
+        supervisor:
+          type: object
+          nullable: true
+          description: "The supervisor of the employee"
+          properties:
+            id:
+              type: string
+              example: "9c4d5145-7622-4384-8903-fae83500d736"
+            first_name:
+              type: string
+              example: "Max"
+            name:
+              type: string
+              example: "Mustermann"
+            employee_number:
+              type: string
+              example: "001"
+        buddy:
+          type: object
+          nullable: true
+          description: "The buddy/mentor assigned to the employee"
+          properties:
+            id:
+              type: string
+              example: "7f123456-7890-1234-5678-9abcdef01234"
+            first_name:
+              type: string
+              example: "Anna"
+            name:
+              type: string
+              example: "Schmidt"
+            employee_number:
+              type: string
+              example: "042"
+        division:
+          type: object
+          nullable: true
+          description: "The division/department the employee belongs to"
+          properties:
+            id:
+              type: string
+              example: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+            name:
+              type: string
+              example: "Marketing"
+        sub_company:
+          type: object
+          nullable: true
+          description: "The sub-company the employee belongs to"
+          properties:
+            id:
+              type: string
+              example: "ab123456-7890-1234-5678-9abcdef01234"
+            name:
+              type: string
+              example: "Tajo GmbH"
+        work_site:
+          type: object
+          nullable: true
+          description: "The work site/location of the employee"
+          properties:
+            id:
+              type: string
+              example: "cd567890-1234-5678-9abc-def012345678"
+            name:
+              type: string
+              example: "Berlin Office"
+        units:
+          type: array
+          description: "All organizational units the employee is a member of"
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                example: "ef901234-5678-9abc-def0-123456789012"
+              name:
+                type: string
+                example: "Product Development"
         custom_attributes:
           type: object
           description: "These are additional attributes that are identified with a key. The available keys can be retrieved through the CustomAttributes endpoint."
@@ -581,6 +911,154 @@ components:
           items:
             type: string
           example: ["dog", "cat", "bunny"]
+
+    SubCompany:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          readOnly: true
+          example: "ab123456-7890-1234-5678-9abcdef01234"
+        name:
+          type: string
+          description: The name of the sub company
+          example: "Tajo GmbH"
+        created_at:
+          type: string
+          format: date-time
+          description: When the sub company was created
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the sub company was last updated
+          example: "2024-03-20T14:22:00.000+01:00"
+
+    WorkSite:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          readOnly: true
+          example: "cd567890-1234-5678-9abc-def012345678"
+        name:
+          type: string
+          description: The name of the work site
+          example: "Berlin Office"
+        code:
+          type: string
+          nullable: true
+          description: An optional code for the work site
+          example: "BER-001"
+        sub_company:
+          type: object
+          nullable: true
+          description: The sub company this work site belongs to
+          properties:
+            id:
+              type: string
+              example: "ab123456-7890-1234-5678-9abcdef01234"
+            name:
+              type: string
+              example: "Tajo GmbH"
+        created_at:
+          type: string
+          format: date-time
+          description: When the work site was created
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the work site was last updated
+          example: "2024-03-20T14:22:00.000+01:00"
+
+    Division:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          readOnly: true
+          example: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+        name:
+          type: string
+          description: The name of the division/department
+          example: "Marketing"
+        position:
+          type: integer
+          nullable: true
+          description: The position/sort order of the division
+          example: 1
+        created_at:
+          type: string
+          format: date-time
+          description: When the division was created
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the division was last updated
+          example: "2024-03-20T14:22:00.000+01:00"
+
+    Unit:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          readOnly: true
+          example: "ef901234-5678-9abc-def0-123456789012"
+        name:
+          type: string
+          description: The name of the organizational unit
+          example: "Product Development"
+        description:
+          type: string
+          nullable: true
+          description: A description of the unit's purpose
+          example: "Main product development unit"
+        sub_company:
+          type: object
+          nullable: true
+          description: The sub company this unit belongs to
+          properties:
+            id:
+              type: string
+              example: "ab123456-7890-1234-5678-9abcdef01234"
+            name:
+              type: string
+              example: "Tajo GmbH"
+        parent:
+          type: object
+          nullable: true
+          description: The parent unit (for hierarchical structures)
+          properties:
+            id:
+              type: string
+              example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+            name:
+              type: string
+              example: "Engineering"
+        created_at:
+          type: string
+          format: date-time
+          description: When the unit was created
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the unit was last updated
+          example: "2024-03-20T14:22:00.000+01:00"
 
     JobPosting:
       type: object
