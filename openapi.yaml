@@ -4,6 +4,11 @@ x-tagGroups:
   tags:
     - Employees
     - Assets
+- name: Skill Center
+  tags:
+    - Qualifications
+    - Skills
+    - Instructions
 - name: Organization
   tags:
     - Sub Companies
@@ -19,7 +24,7 @@ x-tagGroups:
     - Custom Attributes
 info:
   title: Tajo API
-  version: 1.0.7  # Increment this with each deployment
+  version: 1.0.8  # Increment this with each deployment
   x-logo:
     url: "logo.png"
 
@@ -218,6 +223,347 @@ paths:
         '422':
           $ref: '#/components/responses/422'
 
+  /employees/{id}/qualifications:
+    get:
+      summary: List all qualifications for an employee
+      description: Retrieve a list of all qualifications assigned to an employee, including the current level and state.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier or the employee number of the employee
+          schema:
+            type: string
+      tags:
+        - Qualifications
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EmployeeQualification'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                    level: 2
+                    status: "active"
+                    expires_on: "2026-12-31"
+                    created_at: "2024-01-15T10:30:00.000+01:00"
+                    updated_at: "2024-06-20T14:22:00.000+02:00"
+                    qualification:
+                      id: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
+                      name: "First Aider"
+                      description: "Certified first aid training"
+                  - id: "b2c3d4e5-f6a7-8901-bcde-f23456789012"
+                    level: 1
+                    status: "expiring"
+                    expires_on: "2025-03-15"
+                    created_at: "2023-03-15T09:00:00.000+01:00"
+                    updated_at: "2025-01-10T11:00:00.000+01:00"
+                    qualification:
+                      id: "a1b2c3d4-e5f6-7898-9876-543210fedcba"
+                      name: "Fire Protection"
+                      description: "Fire safety and evacuation training"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 2
+                  total_pages: 1
+                  has_next_page: false
+        '404':
+          $ref: '#/components/responses/404'
+
+  /qualifications/{id}/employees:
+    get:
+      summary: List all employees with a specific qualification
+      description: Retrieve a list of all employees who have a specific qualification assigned, including their current level, status, and expiration date. Timestamps reflect when the qualification data was last updated.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier of the qualification
+          schema:
+            type: string
+      tags:
+        - Qualifications
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/QualificationEmployee'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: "9c4d5145-7622-4384-8903-fae83500d736"
+                    first_name: "Emmy"
+                    name: "Agostini"
+                    full_name: "Emmy Agostini"
+                    employee_number: "015"
+                    level: 2
+                    status: "active"
+                    expires_on: "2026-12-31"
+                    created_at: "2024-01-15T10:30:00.000+01:00"
+                    updated_at: "2024-06-20T14:22:00.000+02:00"
+                  - id: "7f123456-7890-1234-5678-9abcdef01234"
+                    first_name: "Max"
+                    name: "Mustermann"
+                    full_name: "Max Mustermann"
+                    employee_number: "001"
+                    level: 1
+                    status: "expiring"
+                    expires_on: "2025-03-15"
+                    created_at: "2023-03-15T09:00:00.000+01:00"
+                    updated_at: "2025-01-10T11:00:00.000+01:00"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 2
+                  total_pages: 1
+                  has_next_page: false
+        '404':
+          $ref: '#/components/responses/404'
+
+  /employees/{id}/skills:
+    get:
+      summary: List all skills for an employee
+      description: Retrieve a list of all skills assigned to an employee, including the current value and category.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier or the employee number of the employee
+          schema:
+            type: string
+      tags:
+        - Skills
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EmployeeSkill'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: "c3d4e5f6-a7b8-9012-cdef-345678901234"
+                    value: 4
+                    created_at: "2024-03-15T09:00:00.000+01:00"
+                    updated_at: "2024-06-20T14:22:00.000+02:00"
+                    skill:
+                      id: "d4e5f6a7-b8c9-0123-defa-456789012345"
+                      name: "German"
+                      category:
+                        id: "e5f6a7b8-c9d0-1234-efab-567890123456"
+                        name: "Languages"
+                  - id: "f6a7b8c9-d0e1-2345-fabc-678901234567"
+                    value: 3
+                    created_at: "2024-01-10T11:30:00.000+01:00"
+                    updated_at: "2024-05-15T16:45:00.000+02:00"
+                    skill:
+                      id: "a7b8c9d0-e1f2-3456-abcd-789012345678"
+                      name: "English"
+                      category:
+                        id: "e5f6a7b8-c9d0-1234-efab-567890123456"
+                        name: "Languages"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 2
+                  total_pages: 1
+                  has_next_page: false
+        '404':
+          $ref: '#/components/responses/404'
+
+  /skills/{id}/employees:
+    get:
+      summary: List all employees with a specific skill
+      description: Retrieve a list of all employees who have a specific skill assigned, including their current value. The ID refers to the skill template. Timestamps reflect when the skill was assigned or last updated.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier of the skill template
+          schema:
+            type: string
+      tags:
+        - Skills
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SkillEmployee'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: "9c4d5145-7622-4384-8903-fae83500d736"
+                    first_name: "Emmy"
+                    name: "Agostini"
+                    full_name: "Emmy Agostini"
+                    employee_number: "015"
+                    value: 4
+                    created_at: "2024-03-15T09:00:00.000+01:00"
+                    updated_at: "2024-06-20T14:22:00.000+02:00"
+                  - id: "7f123456-7890-1234-5678-9abcdef01234"
+                    first_name: "Max"
+                    name: "Mustermann"
+                    full_name: "Max Mustermann"
+                    employee_number: "001"
+                    value: 3
+                    created_at: "2024-01-10T11:30:00.000+01:00"
+                    updated_at: "2024-05-15T16:45:00.000+02:00"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 2
+                  total_pages: 1
+                  has_next_page: false
+        '404':
+          $ref: '#/components/responses/404'
+
+  /employees/{id}/instructions:
+    get:
+      summary: List all instructions for an employee
+      description: Retrieve a list of all instructions assigned to an employee, including the current status.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier or the employee number of the employee
+          schema:
+            type: string
+      tags:
+        - Instructions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EmployeeInstruction'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
+                    status: "active"
+                    expires_on: "2026-12-31"
+                    created_at: "2024-01-15T10:30:00.000+01:00"
+                    updated_at: "2024-06-20T14:22:00.000+02:00"
+                    instruction:
+                      id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                      name: "Brandschutzunterweisung"
+                      key: "BS-001"
+                      kind: "work_instruction"
+                  - id: "b2c3d4e5-f6a7-8901-bcde-f23456789012"
+                    status: "pending"
+                    expires_on: null
+                    created_at: "2023-03-15T09:00:00.000+01:00"
+                    updated_at: "2023-03-15T09:00:00.000+01:00"
+                    instruction:
+                      id: "c3d4e5f6-a7b8-9012-cdef-345678901234"
+                      name: "Maschinenbedienung"
+                      key: "MB-001"
+                      kind: "work_instruction"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 2
+                  total_pages: 1
+                  has_next_page: false
+        '404':
+          $ref: '#/components/responses/404'
+
+  /instructions/{id}/employees:
+    get:
+      summary: List all employees with a specific instruction
+      description: Retrieve a list of all employees who have a specific instruction assigned, including their current status and expiration date. Timestamps reflect when the instruction data was last updated.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier of the instruction
+          schema:
+            type: string
+      tags:
+        - Instructions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InstructionEmployee'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: "9c4d5145-7622-4384-8903-fae83500d736"
+                    first_name: "Matthias"
+                    name: "Prinz"
+                    full_name: "Matthias Prinz"
+                    employee_number: "001"
+                    status: "active"
+                    expires_on: "2026-12-31"
+                    created_at: "2024-01-15T10:30:00.000+01:00"
+                    updated_at: "2024-06-20T14:22:00.000+02:00"
+                  - id: "7f123456-7890-1234-5678-9abcdef01234"
+                    first_name: "Martin"
+                    name: "Kallenborn"
+                    full_name: "Martin Kallenborn"
+                    employee_number: "002"
+                    status: "pending"
+                    expires_on: null
+                    created_at: "2023-03-15T09:00:00.000+01:00"
+                    updated_at: "2023-03-15T09:00:00.000+01:00"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 2
+                  total_pages: 1
+                  has_next_page: false
+        '404':
+          $ref: '#/components/responses/404'
 
   /career/job_applications:
     post:
@@ -1155,6 +1501,313 @@ components:
               format: date-time
               description: Timestamp when the candidate accepted being added to the job pool
               example: "2026-02-10T14:09:39.750+01:00"
+
+    EmployeeQualification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the employee qualification
+          example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        level:
+          type: integer
+          description: The current level achieved for this qualification
+          example: 2
+        status:
+          type: string
+          enum: [pending, active, expiring, expired, renewing]
+          description: The current status of the qualification
+          example: "active"
+        expires_on:
+          type: string
+          format: date
+          nullable: true
+          description: The expiration date of the qualification
+          example: "2026-12-31"
+        created_at:
+          type: string
+          format: date-time
+          description: When the qualification was assigned to the employee
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the qualification was last updated
+          example: "2024-06-20T14:22:00.000+02:00"
+        qualification:
+          type: object
+          description: The qualification details
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
+            name:
+              type: string
+              example: "First Aider"
+            description:
+              type: string
+              nullable: true
+              example: "Certified first aid training"
+
+    QualificationEmployee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the employee
+          example: "9c4d5145-7622-4384-8903-fae83500d736"
+        first_name:
+          type: string
+          description: The first name of the employee
+          example: "Emmy"
+        name:
+          type: string
+          description: The last name of the employee
+          example: "Agostini"
+        full_name:
+          type: string
+          description: The full name of the employee
+          example: "Emmy Agostini"
+        employee_number:
+          type: string
+          nullable: true
+          description: The employee number
+          example: "015"
+        level:
+          type: integer
+          description: The current level achieved for this qualification
+          example: 2
+        status:
+          type: string
+          enum: [pending, active, expiring, expired, renewing]
+          description: The current status of the qualification for this employee
+          example: "active"
+        expires_on:
+          type: string
+          format: date
+          nullable: true
+          description: The expiration date of the qualification for this employee
+          example: "2026-12-31"
+        created_at:
+          type: string
+          format: date-time
+          description: When the qualification was first assigned to the employee (from employee_qualification record)
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the qualification data was last updated (level, status, or expires_on changed)
+          example: "2024-06-20T14:22:00.000+02:00"
+
+    PaginationMeta:
+      type: object
+      properties:
+        current_page:
+          type: integer
+          description: The current page number
+          example: 1
+        per_page:
+          type: integer
+          description: Number of items per page
+          example: 50
+        total_count:
+          type: integer
+          description: Total number of items available
+          example: 2
+        total_pages:
+          type: integer
+          description: Total number of pages
+          example: 1
+        has_next_page:
+          type: boolean
+          description: Whether there are more pages available
+          example: false
+
+    EmployeeSkill:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the employee skill
+          example: "c3d4e5f6-a7b8-9012-cdef-345678901234"
+        value:
+          type: integer
+          description: The current value/level of the skill
+          example: 4
+        created_at:
+          type: string
+          format: date-time
+          description: When the skill was assigned to the employee
+          example: "2024-03-15T09:00:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the skill was last updated
+          example: "2024-06-20T14:22:00.000+02:00"
+        skill:
+          type: object
+          description: The skill template details
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: "d4e5f6a7-b8c9-0123-defa-456789012345"
+            name:
+              type: string
+              example: "German"
+            category:
+              type: object
+              description: The skill category
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  example: "e5f6a7b8-c9d0-1234-efab-567890123456"
+                name:
+                  type: string
+                  example: "Languages"
+
+    SkillEmployee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the employee
+          example: "9c4d5145-7622-4384-8903-fae83500d736"
+        first_name:
+          type: string
+          description: The first name of the employee
+          example: "Emmy"
+        name:
+          type: string
+          description: The last name of the employee
+          example: "Agostini"
+        full_name:
+          type: string
+          description: The full name of the employee
+          example: "Emmy Agostini"
+        employee_number:
+          type: string
+          nullable: true
+          description: The employee number
+          example: "015"
+        value:
+          type: integer
+          description: The current value/level of the skill for this employee
+          example: 4
+        created_at:
+          type: string
+          format: date-time
+          description: When the skill was first assigned to the employee (from skills record)
+          example: "2024-03-15T09:00:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the skill value was last updated (from skills record)
+          example: "2024-06-20T14:22:00.000+02:00"
+
+    EmployeeInstruction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the employee instruction
+          example: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
+        status:
+          type: string
+          enum: [pending, queued, requested, active, expiring, expired, outdated]
+          description: The current status of the instruction
+          example: "active"
+        expires_on:
+          type: string
+          format: date
+          nullable: true
+          description: The expiration date of the instruction
+          example: "2026-12-31"
+        created_at:
+          type: string
+          format: date-time
+          description: When the instruction was assigned to the employee
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the instruction was last updated
+          example: "2024-06-20T14:22:00.000+02:00"
+        instruction:
+          type: object
+          description: The instruction details
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+            name:
+              type: string
+              example: "Brandschutzunterweisung"
+            key:
+              type: string
+              nullable: true
+              description: Unique key for the instruction
+              example: "BS-001"
+            kind:
+              type: string
+              enum: [work_instruction, operating_instruction, standard_operating_procedure, process_description, policy, inspection_plan, emergency_plan, risk_assessment, form, annex, checklist, ppe_instruction, other]
+              description: The type of instruction
+              example: "work_instruction"
+
+    InstructionEmployee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the employee
+          example: "9c4d5145-7622-4384-8903-fae83500d736"
+        first_name:
+          type: string
+          description: The first name of the employee
+          example: "Matthias"
+        name:
+          type: string
+          description: The last name of the employee
+          example: "Prinz"
+        full_name:
+          type: string
+          description: The full name of the employee
+          example: "Matthias Prinz"
+        employee_number:
+          type: string
+          nullable: true
+          description: The employee number
+          example: "001"
+        status:
+          type: string
+          enum: [pending, queued, requested, active, expiring, expired, outdated]
+          description: The current status of the instruction for this employee
+          example: "active"
+        expires_on:
+          type: string
+          format: date
+          nullable: true
+          description: The expiration date of the instruction for this employee
+          example: "2026-12-31"
+        created_at:
+          type: string
+          format: date-time
+          description: When the instruction was first assigned to the employee (from employee_instructions record)
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the instruction data was last updated (status or expires_on changed)
+          example: "2024-06-20T14:22:00.000+02:00"
 
   securitySchemes:
     BearerAuth:
