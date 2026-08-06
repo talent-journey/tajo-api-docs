@@ -24,7 +24,7 @@ x-tagGroups:
     - Custom Attributes
 info:
   title: Tajo API
-  version: 1.0.8  # Increment this with each deployment
+  version: 1.0.9  # Increment this with each deployment
   x-logo:
     url: "logo.png"
 
@@ -123,6 +123,29 @@ paths:
                   kind: "boolean"
                   selectable: false
 
+  /custom_attributes/{id}:
+    get:
+      summary: Retrieve a custom attribute
+      description: Retrieve a custom attribute by its unique ID or key.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier or key of the custom attribute
+          schema:
+            type: string
+      tags:
+        - Custom Attributes
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomAttribute'
+        '404':
+          $ref: '#/components/responses/404'
+
   /employees:
     get:
       summary: List all employees
@@ -134,34 +157,10 @@ paths:
           description: OK
           content:
             application/json:
-              schema: 
+              schema:
                 $ref: "#/components/schemas/Employee"
               example:
                 $ref: '#/components/examples/Employee'
-
-    post:
-      summary: Create an employee
-      description: It's best practice to create an employee using the full name and an employee number (optional) first and then enrich the dataset using the PATCH endpoint.
-      tags:
-        - Employees
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/EmployeeCreate'
-            example:
-              name: Agostini
-              first_name: Emmy
-      responses:
-        '201':
-          description: Created
-          content:
-            application/json:
-              example:
-                $ref: '#/components/examples/Employee'
-        '422':
-          $ref: '#/components/responses/422'
 
   /employees/{id}:
     get:
@@ -188,40 +187,6 @@ paths:
   
         '404':
           $ref: '#/components/responses/404'
-
-    patch:
-      summary: Update an employee
-      parameters:
-        - name: id
-          in: path
-          required: true
-          description: The unique identifier or the employee number of the user 
-          schema:
-            type: string
-      tags:
-        - Employees
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/EmployeeUpdate"
-            example:
-              starts_at: 2025-10-01
-              first_day_at: 2025-10-05
-              custom_attributes:
-                custom_b2333c: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Employee'
-              example:
-                $ref: '#/components/examples/Employee'
-        '422':
-          $ref: '#/components/responses/422'
 
   /employees/{id}/qualifications:
     get:
@@ -280,6 +245,27 @@ paths:
                   has_next_page: false
         '404':
           $ref: '#/components/responses/404'
+
+  /qualifications:
+    get:
+      summary: List all employee qualifications
+      description: Retrieve all qualification assignments in the company, including their level and status.
+      tags:
+        - Qualifications
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EmployeeQualification'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
 
   /qualifications/{id}/employees:
     get:
@@ -369,25 +355,19 @@ paths:
               example:
                 data:
                   - id: "c3d4e5f6-a7b8-9012-cdef-345678901234"
-                    value: 4
+                    level: 4
                     created_at: "2024-03-15T09:00:00.000+01:00"
                     updated_at: "2024-06-20T14:22:00.000+02:00"
                     skill:
                       id: "d4e5f6a7-b8c9-0123-defa-456789012345"
                       name: "German"
-                      category:
-                        id: "e5f6a7b8-c9d0-1234-efab-567890123456"
-                        name: "Languages"
                   - id: "f6a7b8c9-d0e1-2345-fabc-678901234567"
-                    value: 3
+                    level: 3
                     created_at: "2024-01-10T11:30:00.000+01:00"
                     updated_at: "2024-05-15T16:45:00.000+02:00"
                     skill:
                       id: "a7b8c9d0-e1f2-3456-abcd-789012345678"
                       name: "English"
-                      category:
-                        id: "e5f6a7b8-c9d0-1234-efab-567890123456"
-                        name: "Languages"
                 meta:
                   current_page: 1
                   per_page: 50
@@ -396,6 +376,27 @@ paths:
                   has_next_page: false
         '404':
           $ref: '#/components/responses/404'
+
+  /skills:
+    get:
+      summary: List all employee skills
+      description: Retrieve all skill assignments in the company, including their current level.
+      tags:
+        - Skills
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EmployeeSkill'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
 
   /skills/{id}/employees:
     get:
@@ -427,21 +428,25 @@ paths:
               example:
                 data:
                   - id: "9c4d5145-7622-4384-8903-fae83500d736"
-                    first_name: "Emmy"
-                    name: "Agostini"
-                    full_name: "Emmy Agostini"
-                    employee_number: "015"
-                    value: 4
+                    level: 4
                     created_at: "2024-03-15T09:00:00.000+01:00"
                     updated_at: "2024-06-20T14:22:00.000+02:00"
+                    employee:
+                      id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                      first_name: "Emmy"
+                      name: "Agostini"
+                      full_name: "Emmy Agostini"
+                      employee_number: "015"
                   - id: "7f123456-7890-1234-5678-9abcdef01234"
-                    first_name: "Max"
-                    name: "Mustermann"
-                    full_name: "Max Mustermann"
-                    employee_number: "001"
-                    value: 3
+                    level: 3
                     created_at: "2024-01-10T11:30:00.000+01:00"
                     updated_at: "2024-05-15T16:45:00.000+02:00"
+                    employee:
+                      id: "b2c3d4e5-f6a7-8901-bcde-f23456789012"
+                      first_name: "Max"
+                      name: "Mustermann"
+                      full_name: "Max Mustermann"
+                      employee_number: "001"
                 meta:
                   current_page: 1
                   per_page: 50
@@ -508,6 +513,27 @@ paths:
                   has_next_page: false
         '404':
           $ref: '#/components/responses/404'
+
+  /instructions:
+    get:
+      summary: List all employee instructions
+      description: Retrieve all instruction assignments in the company, including their current status.
+      tags:
+        - Instructions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EmployeeInstruction'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
 
   /instructions/{id}/employees:
     get:
@@ -657,6 +683,32 @@ paths:
                 $ref: '#/components/schemas/JobPosting'
               example:
                 $ref: '#/components/examples/JobPosting'
+
+  /career/job_postings/{id}:
+    get:
+      summary: Retrieve a job posting
+      description: Retrieve an active job posting by its unique ID.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier of the job posting
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - Job Postings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobPosting'
+              example:
+                $ref: '#/components/examples/JobPosting'
+        '404':
+          $ref: '#/components/responses/404'
 
   /assets:
     get:
@@ -1634,9 +1686,9 @@ components:
           format: uuid
           description: Unique identifier for the employee skill
           example: "c3d4e5f6-a7b8-9012-cdef-345678901234"
-        value:
+        level:
           type: integer
-          description: The current value/level of the skill
+          description: The current level of the skill
           example: 4
         created_at:
           type: string
@@ -1659,57 +1711,49 @@ components:
             name:
               type: string
               example: "German"
-            category:
-              type: object
-              description: The skill category
-              properties:
-                id:
-                  type: string
-                  format: uuid
-                  example: "e5f6a7b8-c9d0-1234-efab-567890123456"
-                name:
-                  type: string
-                  example: "Languages"
-
     SkillEmployee:
       type: object
       properties:
         id:
           type: string
           format: uuid
-          description: The unique identifier of the employee
+          description: The unique identifier of the employee skill
           example: "9c4d5145-7622-4384-8903-fae83500d736"
-        first_name:
-          type: string
-          description: The first name of the employee
-          example: "Emmy"
-        name:
-          type: string
-          description: The last name of the employee
-          example: "Agostini"
-        full_name:
-          type: string
-          description: The full name of the employee
-          example: "Emmy Agostini"
-        employee_number:
-          type: string
-          nullable: true
-          description: The employee number
-          example: "015"
-        value:
+        level:
           type: integer
-          description: The current value/level of the skill for this employee
+          description: The current level of the skill for this employee
           example: 4
         created_at:
           type: string
           format: date-time
-          description: When the skill was first assigned to the employee (from skills record)
+          description: When the skill was first assigned to the employee
           example: "2024-03-15T09:00:00.000+01:00"
         updated_at:
           type: string
           format: date-time
-          description: When the skill value was last updated (from skills record)
+          description: When the skill was last updated
           example: "2024-06-20T14:22:00.000+02:00"
+        employee:
+          type: object
+          description: The employee assigned this skill
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+            first_name:
+              type: string
+              example: "Emmy"
+            name:
+              type: string
+              example: "Agostini"
+            full_name:
+              type: string
+              example: "Emmy Agostini"
+            employee_number:
+              type: string
+              nullable: true
+              example: "015"
 
     EmployeeInstruction:
       type: object
