@@ -24,7 +24,7 @@ x-tagGroups:
     - Custom Attributes
 info:
   title: Tajo API
-  version: 1.0.9  # Increment this with each deployment
+  version: 1.1.0  # Increment this with each deployment
   x-logo:
     url: "logo.png"
 
@@ -42,7 +42,7 @@ info:
     Whenever you make a request to a list endpoint, you get handy pagination information in the `meta` object in addition
     to the actual `data`.
 
-    If not stated otherwise, the sorting is `ascending` based on the `created_at` timestamp.
+    Each list endpoint documents its default ordering.
 
     You can use the following parameters to get the a specific subset of the total items:
 
@@ -79,19 +79,23 @@ info:
     If you do not have the rights to do that on your own, please ask your Tajo admin
     to create an access key for you.
 
-    ## Scopes
-    Access keys can be scoped, so that only a specific subset of a company's data
-    can be accessed with the respective key.
-    Scopes can be managed in the Tajo Admin UI.
+    Each access key is associated with one company and can access that company's API data until revoked.
 
     ## Usage
     In order to authenticate your request, you need to send the access key as a
-    Bearer token with every request using the `Authentication` header.
+    Bearer token with every request using the `Authorization` header.
 
     **Example:**
     ```
       curl -H "Authorization: Bearer YOUR_TOKEN_HERE" https://tajo.pro/api/v1/employees
     ```
+
+    # Skill Center
+    Skill Center endpoints are read-only. Catalog endpoints return configured qualifications, skills, and instructions for the authenticated company, including items that have no employee assignment. Assignment endpoints return the current relationship between an employee and a catalog item.
+
+    Qualifications and instructions use a compliance `status` and may have an `expires_on` date. Skills do not have a compliance status or expiry; their `level` is a numeric proficiency measurement.
+
+    For work-activity and appointment requirement checks in Tajo, qualification and instruction assignments with status `active` or `expiring` are currently considered valid. Preserve all returned statuses rather than deriving compliance solely from `expires_on`.
 
 servers:
   - url: https://tajo.pro/api/v1
@@ -191,7 +195,7 @@ paths:
   /employees/{id}/qualifications:
     get:
       summary: List all qualifications for an employee
-      description: Retrieve a list of all qualifications assigned to an employee, including the current level and state.
+      description: Returns the employee's qualification assignments, ordered by qualification name. Each record includes the current derived level, compliance status, expiry date, assignment timestamps, and the assigned qualification. The employee ID may be a UUID or employee number.
       parameters:
         - name: id
           in: path
@@ -199,6 +203,8 @@ paths:
           description: The unique identifier or the employee number of the employee
           schema:
             type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       tags:
         - Qualifications
       responses:
@@ -248,8 +254,11 @@ paths:
 
   /qualifications:
     get:
-      summary: List all employee qualifications
-      description: Retrieve all qualification assignments in the company, including their level and status.
+      summary: List all qualifications
+      description: Returns all configured qualifications for the authenticated company, including qualifications with no employee assignments, ordered by name. This is a catalog endpoint; it does not include employee-specific level, status, or expiry data.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       tags:
         - Qualifications
       responses:
@@ -263,14 +272,14 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/EmployeeQualification'
+                      $ref: '#/components/schemas/Qualification'
                   meta:
                     $ref: '#/components/schemas/PaginationMeta'
 
   /qualifications/{id}/employees:
     get:
       summary: List all employees with a specific qualification
-      description: Retrieve a list of all employees who have a specific qualification assigned, including their current level, status, and expiration date. Timestamps reflect when the qualification data was last updated.
+      description: Returns employees assigned to the specified qualification, ordered by surname and first name. `data[].id` is the employee ID. Level, status, expiry date, and timestamps describe that employee's qualification assignment.
       parameters:
         - name: id
           in: path
@@ -278,6 +287,8 @@ paths:
           description: The unique identifier of the qualification
           schema:
             type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       tags:
         - Qualifications
       responses:
@@ -328,7 +339,7 @@ paths:
   /employees/{id}/skills:
     get:
       summary: List all skills for an employee
-      description: Retrieve a list of all skills assigned to an employee, including the current value and category.
+      description: Returns the employee's skill assignments, ordered by skill name. Each record includes the employee-skill assignment ID, numeric proficiency level, timestamps, and the assigned skill. The employee ID may be a UUID or employee number.
       parameters:
         - name: id
           in: path
@@ -336,6 +347,8 @@ paths:
           description: The unique identifier or the employee number of the employee
           schema:
             type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       tags:
         - Skills
       responses:
@@ -379,8 +392,11 @@ paths:
 
   /skills:
     get:
-      summary: List all employee skills
-      description: Retrieve all skill assignments in the company, including their current level.
+      summary: List all skills
+      description: Returns all configured skills for the authenticated company, including skills with no employee assignments, ordered by name. This is a catalog endpoint; it does not include employee proficiency levels.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       tags:
         - Skills
       responses:
@@ -394,21 +410,23 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/EmployeeSkill'
+                      $ref: '#/components/schemas/Skill'
                   meta:
                     $ref: '#/components/schemas/PaginationMeta'
 
   /skills/{id}/employees:
     get:
       summary: List all employees with a specific skill
-      description: Retrieve a list of all employees who have a specific skill assigned, including their current value. The ID refers to the skill template. Timestamps reflect when the skill was assigned or last updated.
+      description: Returns employee-skill assignments for the specified skill, ordered by employee surname and first name. `data[].id` is the employee-skill assignment ID; use `data[].employee.id` as the employee ID. `level` is the employee's numeric proficiency level.
       parameters:
         - name: id
           in: path
           required: true
-          description: The unique identifier of the skill template
+          description: The unique identifier of the skill
           schema:
             type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       tags:
         - Skills
       responses:
@@ -459,7 +477,7 @@ paths:
   /employees/{id}/instructions:
     get:
       summary: List all instructions for an employee
-      description: Retrieve a list of all instructions assigned to an employee, including the current status.
+      description: Returns the employee's instruction assignments, ordered by instruction name. Each record includes the current compliance status, expiry date, assignment timestamps, and the assigned instruction. The employee ID may be a UUID or employee number.
       parameters:
         - name: id
           in: path
@@ -467,6 +485,8 @@ paths:
           description: The unique identifier or the employee number of the employee
           schema:
             type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       tags:
         - Instructions
       responses:
@@ -516,8 +536,11 @@ paths:
 
   /instructions:
     get:
-      summary: List all employee instructions
-      description: Retrieve all instruction assignments in the company, including their current status.
+      summary: List all instructions
+      description: Returns all configured instructions for the authenticated company, including instructions with no employee assignments, ordered by name. This is a catalog endpoint; it does not include employee-specific status or expiry data.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       tags:
         - Instructions
       responses:
@@ -531,14 +554,14 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/EmployeeInstruction'
+                      $ref: '#/components/schemas/Instruction'
                   meta:
                     $ref: '#/components/schemas/PaginationMeta'
 
   /instructions/{id}/employees:
     get:
       summary: List all employees with a specific instruction
-      description: Retrieve a list of all employees who have a specific instruction assigned, including their current status and expiration date. Timestamps reflect when the instruction data was last updated.
+      description: Returns employees assigned to the specified instruction, ordered by surname and first name. `data[].id` is the employee ID. Status, expiry date, and timestamps describe that employee's instruction assignment.
       parameters:
         - name: id
           in: path
@@ -546,6 +569,8 @@ paths:
           description: The unique identifier of the instruction
           schema:
             type: string
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
       tags:
         - Instructions
       responses:
@@ -1087,6 +1112,24 @@ components:
       division:
         id: da7c778a-a444-4308-adfe-8b1c5de25f07
         name: Marketing
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Page number, starting at 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PerPage:
+      name: per_page
+      in: query
+      description: Number of records per page. Defaults to 50; the maximum is 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
   schemas:
     EmployeeCreate:
       type: object
@@ -1554,6 +1597,41 @@ components:
               description: Timestamp when the candidate accepted being added to the job pool
               example: "2026-02-10T14:09:39.750+01:00"
 
+    Qualification:
+      type: object
+      description: A qualification configured for the authenticated company. Employee-specific completion data is available from assignment endpoints.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the qualification
+          example: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
+        name:
+          type: string
+          description: Qualification name
+          example: "First Aider"
+        description:
+          type: string
+          nullable: true
+          description: Qualification description
+          example: "Certified first aid training"
+        renewal_required:
+          type: boolean
+          description: Whether the qualification requires renewal
+          example: true
+        renewal_period_months:
+          type: integer
+          description: Renewal interval in months. `0` means no renewal interval is configured.
+          example: 24
+        created_at:
+          type: string
+          format: date-time
+          description: When the qualification was configured
+        updated_at:
+          type: string
+          format: date-time
+          description: When the qualification configuration was last updated
+
     EmployeeQualification:
       type: object
       properties:
@@ -1564,18 +1642,18 @@ components:
           example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
         level:
           type: integer
-          description: The current level achieved for this qualification
+          description: Current derived qualification level. It reflects the highest applicable training level.
           example: 2
         status:
           type: string
           enum: [pending, active, expiring, expired, renewing]
-          description: The current status of the qualification
+          description: Current compliance status of the employee's qualification assignment
           example: "active"
         expires_on:
           type: string
           format: date
           nullable: true
-          description: The expiration date of the qualification
+          description: Current expiry date of the employee's qualification assignment
           example: "2026-12-31"
         created_at:
           type: string
@@ -1678,6 +1756,28 @@ components:
           description: Whether there are more pages available
           example: false
 
+    Skill:
+      type: object
+      description: A skill configured for the authenticated company. Employee proficiency data is available from assignment endpoints.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the skill
+          example: "d4e5f6a7-b8c9-0123-defa-456789012345"
+        name:
+          type: string
+          description: Skill name
+          example: "German"
+        created_at:
+          type: string
+          format: date-time
+          description: When the skill was configured
+        updated_at:
+          type: string
+          format: date-time
+          description: When the skill configuration was last updated
+
     EmployeeSkill:
       type: object
       properties:
@@ -1702,7 +1802,7 @@ components:
           example: "2024-06-20T14:22:00.000+02:00"
         skill:
           type: object
-          description: The skill template details
+          description: The assigned skill
           properties:
             id:
               type: string
@@ -1755,6 +1855,57 @@ components:
               nullable: true
               example: "015"
 
+    Instruction:
+      type: object
+      description: An instruction configured for the authenticated company. Employee completion data is available from assignment endpoints.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the instruction
+          example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        name:
+          type: string
+          description: Instruction name
+          example: "Fire safety briefing"
+        key:
+          type: string
+          nullable: true
+          description: Company-unique instruction key, if configured
+          example: "BS-001"
+        description:
+          type: string
+          nullable: true
+          description: Instruction description
+        kind:
+          type: string
+          enum: [work_instruction, operating_instruction, standard_operating_procedure, process_description, policy, mandatory_training, service_regulation, inspection_plan, emergency_plan, risk_assessment, form, annex, checklist, ppe_instruction, other]
+          description: Instruction type
+          example: "work_instruction"
+        renewal_required:
+          type: boolean
+          nullable: true
+          description: Whether the instruction requires renewal
+          example: true
+        renewal_period_months:
+          type: integer
+          nullable: true
+          description: Renewal interval in months
+          example: 12
+        archived_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the instruction was archived; null when it is active
+        created_at:
+          type: string
+          format: date-time
+          description: When the instruction was configured
+        updated_at:
+          type: string
+          format: date-time
+          description: When the instruction configuration was last updated
+
     EmployeeInstruction:
       type: object
       properties:
@@ -1766,7 +1917,7 @@ components:
         status:
           type: string
           enum: [pending, queued, requested, active, expiring, expired, outdated]
-          description: The current status of the instruction
+          description: Current compliance status of the employee's instruction assignment. `outdated` means the employee's recorded training is not for the instruction's current revision.
           example: "active"
         expires_on:
           type: string
@@ -1786,7 +1937,7 @@ components:
           example: "2024-06-20T14:22:00.000+02:00"
         instruction:
           type: object
-          description: The instruction details
+          description: The assigned instruction
           properties:
             id:
               type: string
@@ -1802,7 +1953,7 @@ components:
               example: "BS-001"
             kind:
               type: string
-              enum: [work_instruction, operating_instruction, standard_operating_procedure, process_description, policy, inspection_plan, emergency_plan, risk_assessment, form, annex, checklist, ppe_instruction, other]
+              enum: [work_instruction, operating_instruction, standard_operating_procedure, process_description, policy, mandatory_training, service_regulation, inspection_plan, emergency_plan, risk_assessment, form, annex, checklist, ppe_instruction, other]
               description: The type of instruction
               example: "work_instruction"
 
@@ -1834,7 +1985,7 @@ components:
         status:
           type: string
           enum: [pending, queued, requested, active, expiring, expired, outdated]
-          description: The current status of the instruction for this employee
+          description: Current compliance status of this employee's instruction assignment. `outdated` means the employee's recorded training is not for the instruction's current revision.
           example: "active"
         expires_on:
           type: string
