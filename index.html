@@ -1,40 +1,84 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
-  <meta charset="utf8" />
+  <meta charset="utf-8" />
   <title>Tajo API</title>
-  <!-- needed for adaptive design -->
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <style>
-    body {
-      padding: 0;
-      margin: 0;
-      font-family: 'Rubik', sans-serif !important;
-    }
-
-    .menu-content,
-    .api-content,
-    .api-info,
-    .menu-item,
-    .operation-type,
-    .scrollbar-container *,
-    h1, h2, h3 {
-      font-family: 'Rubik', sans-serif !important;
-    }
-
-
-
-  </style>
-  <link href="https://fonts.googleapis.com/css2?family=Rubik&display=swap" rel="stylesheet">
+  <link rel="icon" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
 </head>
 
 <body>
-<div id="redoc-container"></div>
-<script src="https://cdn.redoc.ly/redoc/latest/bundles/redoc.standalone.js"></script>
-<script>
-  Redoc.init('openapi.yaml', {}, document.getElementById('redoc-container'));
-</script>
+  <div id="app"></div>
+
+  <!-- Pinned on purpose: an unpinned "latest" broke the Redoc page when Redoc 3 came out -->
+  <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.76.4/dist/browser/standalone.js"></script>
+  <script>
+    // Tajo's colors (ocean as accent, stone as neutrals) and font
+    const customCss = `
+      .light-mode {
+        --scalar-color-accent: oklch(55% 0.11 265);
+        --scalar-background-accent: oklch(97% 0.01 265);
+        --scalar-color-1: #1c1917;
+        --scalar-color-2: #57534e;
+        --scalar-color-3: #78716c;
+        --scalar-background-1: #ffffff;
+        --scalar-background-2: #fafaf9;
+        --scalar-background-3: #f5f5f4;
+        --scalar-border-color: #e7e5e4;
+        --scalar-sidebar-background-1: #fafaf9;
+        --scalar-sidebar-item-active-background: oklch(94% 0.02 265);
+        --scalar-sidebar-color-active: oklch(45% 0.09 265);
+      }
+      .dark-mode {
+        --scalar-color-accent: oklch(72% 0.11 265);
+        --scalar-background-accent: oklch(30% 0.04 265);
+        --scalar-background-1: #1c1917;
+        --scalar-background-2: #292524;
+        --scalar-background-3: #44403c;
+        --scalar-border-color: #44403c;
+        --scalar-sidebar-background-1: #1c1917;
+      }
+      /* Logo above the search: black in light mode, white in dark mode */
+      .t-doc__sidebar::before {
+        content: "";
+        display: block;
+        height: 28px;
+        margin: 18px 16px 6px;
+        background: url("logo.svg") left center / contain no-repeat;
+      }
+      .dark-mode .t-doc__sidebar::before {
+        background-image: url("logo-white.svg");
+      }
+      :root {
+        --scalar-font: 'Rubik', system-ui, sans-serif;
+        --scalar-font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        --scalar-radius: 8px;
+        --scalar-radius-lg: 12px;
+      }
+    `
+
+    Scalar.createApiReference('#app', {
+      url: 'openapi.yaml',
+      theme: 'none',
+      customCss,
+      // Everything is served by GitHub Pages and the two CDNs above, nothing else is contacted
+      withDefaultFonts: false,
+      telemetry: false,
+      agent: { disabled: true },
+      proxyUrl: '',
+      // Requests from the docs need CORS on the API, which tajo.pro doesn't allow
+      hideClientButton: true,
+      hideTestRequestButton: true,
+      showDeveloperTools: 'never',
+      defaultHttpClient: { targetKey: 'shell', clientKey: 'curl' },
+      metaData: { title: 'Tajo API' },
+    })
+  </script>
 </body>
+
 </html>
