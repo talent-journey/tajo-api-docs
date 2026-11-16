@@ -1254,18 +1254,107 @@ components:
         maximum: 100
         default: 50
   schemas:
-    EmployeeCreate:
+    ApplicationField:
       type: object
       required:
-        - name
-        - first_name
+        - key
+        - title
+        - type
       properties:
+        key:
+          type: string
+          description: The key to use in `answers`
+          example: "zip_code"
+        title:
+          type: string
+          description: The field's name in Tajo (German)
+          example: "PLZ"
+        type:
+          type: string
+          enum: ["string", "text", "integer", "decimal", "currency", "date", "boolean", "selection"]
+          description: How to send the value, see `GET /career/application_fields`
+        options:
+          type: array
+          description: Only for `selection`. The allowed values.
+          items:
+            type: object
+            properties:
+              value:
+                type: string
+                description: The value to send
+              label:
+                type: string
+                description: What Tajo shows
+
+    Asset:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
         name:
           type: string
-          example: "Agostini"
-        first_name:
+          example: "SpenditCard"
+        description:
           type: string
-          example: "Emmy"
+          example: "The amount that is added to the payroll on a monthly basis"
+
+    CustomAttribute:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        key:
+          type: string
+          example: "custom_cede90"
+        name:
+          type: string
+          example: "Favorite pet"
+        kind:
+          type: string
+          example: "string"
+        selectable:
+          type: boolean
+          example: true
+        select_options:
+          type: array
+          items:
+            type: string
+          example: ["dog", "cat", "bunny"]
+
+    Division:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          readOnly: true
+          example: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+        name:
+          type: string
+          description: The name of the division/department
+          example: "Marketing"
+        position:
+          type: integer
+          nullable: true
+          description: The position/sort order of the division
+          example: 1
+        created_at:
+          type: string
+          format: date-time
+          description: When the division was created
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the division was last updated
+          example: "2024-03-20T14:22:00.000+01:00"
+
     Employee:
       type: object
       properties:
@@ -1435,230 +1524,270 @@ components:
           type: object
           description: "These are additional attributes that are identified with a key. The available keys can be retrieved through the CustomAttributes endpoint."
           example: {"custom_1234": "foobar"}
-    EmployeeUpdate:
-      allOf:
-        - $ref: "#/components/schemas/Employee"
-    Asset:
-      type: object
-      required:
-        - id
-        - name
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-          example: "SpenditCard"
-        description:
-          type: string
-          example: "The amount that is added to the payroll on a monthly basis"
-    CustomAttribute:
-      type: object
-      properties:
-        id:
-          type: string
-          readOnly: true
-        key:
-          type: string
-          example: "custom_cede90"
-        name:
-          type: string
-          example: "Favorite pet"
-        kind:
-          type: string
-          example: "string"
-        selectable:
-          type: boolean
-          example: true
-        select_options:
-          type: array
-          items:
-            type: string
-          example: ["dog", "cat", "bunny"]
 
-    SubCompany:
+    EmployeeCreate:
       type: object
       required:
-        - id
         - name
+        - first_name
+      properties:
+        name:
+          type: string
+          example: "Agostini"
+        first_name:
+          type: string
+          example: "Emmy"
+
+    EmployeeInstruction:
+      type: object
       properties:
         id:
           type: string
-          readOnly: true
-          example: "ab123456-7890-1234-5678-9abcdef01234"
-        name:
+          format: uuid
+          description: Unique identifier for the employee instruction
+          example: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
+        status:
           type: string
-          description: The name of the sub company
-          example: "Tajo GmbH"
+          enum: [pending, queued, requested, active, expiring, expired, outdated]
+          description: Current compliance status of the employee's instruction assignment. `outdated` means the employee's recorded training is not for the instruction's current revision.
+          example: "active"
+        expires_on:
+          type: string
+          format: date
+          nullable: true
+          description: The expiration date of the instruction
+          example: "2026-12-31"
         created_at:
           type: string
           format: date-time
-          description: When the sub company was created
+          description: When the instruction was assigned to the employee
           example: "2024-01-15T10:30:00.000+01:00"
         updated_at:
           type: string
           format: date-time
-          description: When the sub company was last updated
-          example: "2024-03-20T14:22:00.000+01:00"
-
-    WorkSite:
-      type: object
-      required:
-        - id
-        - name
-      properties:
-        id:
-          type: string
-          readOnly: true
-          example: "cd567890-1234-5678-9abc-def012345678"
-        name:
-          type: string
-          description: The name of the work site
-          example: "Berlin Office"
-        code:
-          type: string
-          nullable: true
-          description: An optional code for the work site
-          example: "BER-001"
-        sub_company:
+          description: When the instruction was last updated
+          example: "2024-06-20T14:22:00.000+02:00"
+        instruction:
           type: object
-          nullable: true
-          description: The sub company this work site belongs to
+          description: The assigned instruction
           properties:
             id:
               type: string
-              example: "ab123456-7890-1234-5678-9abcdef01234"
-            name:
-              type: string
-              example: "Tajo GmbH"
-        created_at:
-          type: string
-          format: date-time
-          description: When the work site was created
-          example: "2024-01-15T10:30:00.000+01:00"
-        updated_at:
-          type: string
-          format: date-time
-          description: When the work site was last updated
-          example: "2024-03-20T14:22:00.000+01:00"
-
-    Division:
-      type: object
-      required:
-        - id
-        - name
-      properties:
-        id:
-          type: string
-          readOnly: true
-          example: "da7c778a-a444-4308-adfe-8b1c5de25f07"
-        name:
-          type: string
-          description: The name of the division/department
-          example: "Marketing"
-        position:
-          type: integer
-          nullable: true
-          description: The position/sort order of the division
-          example: 1
-        created_at:
-          type: string
-          format: date-time
-          description: When the division was created
-          example: "2024-01-15T10:30:00.000+01:00"
-        updated_at:
-          type: string
-          format: date-time
-          description: When the division was last updated
-          example: "2024-03-20T14:22:00.000+01:00"
-
-    Unit:
-      type: object
-      required:
-        - id
-        - name
-      properties:
-        id:
-          type: string
-          readOnly: true
-          example: "ef901234-5678-9abc-def0-123456789012"
-        name:
-          type: string
-          description: The name of the organizational unit
-          example: "Product Development"
-        description:
-          type: string
-          nullable: true
-          description: A description of the unit's purpose
-          example: "Main product development unit"
-        sub_company:
-          type: object
-          nullable: true
-          description: The sub company this unit belongs to
-          properties:
-            id:
-              type: string
-              example: "ab123456-7890-1234-5678-9abcdef01234"
-            name:
-              type: string
-              example: "Tajo GmbH"
-        parent:
-          type: object
-          nullable: true
-          description: The parent unit (for hierarchical structures)
-          properties:
-            id:
-              type: string
+              format: uuid
               example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
             name:
               type: string
-              example: "Engineering"
-        created_at:
-          type: string
-          format: date-time
-          description: When the unit was created
-          example: "2024-01-15T10:30:00.000+01:00"
-        updated_at:
-          type: string
-          format: date-time
-          description: When the unit was last updated
-          example: "2024-03-20T14:22:00.000+01:00"
+              example: "Brandschutzunterweisung"
+            key:
+              type: string
+              nullable: true
+              description: Unique key for the instruction
+              example: "BS-001"
+            kind:
+              type: string
+              enum: [work_instruction, operating_instruction, standard_operating_procedure, process_description, policy, mandatory_training, service_regulation, inspection_plan, emergency_plan, risk_assessment, form, annex, checklist, ppe_instruction, other]
+              description: The type of instruction
+              example: "work_instruction"
 
-    JobPosting:
+    EmployeeQualification:
       type: object
       properties:
         id:
           type: string
-        name:
+          format: uuid
+          description: Unique identifier for the employee qualification
+          example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        level:
+          type: integer
+          description: Current derived qualification level. It reflects the highest applicable training level.
+          example: 2
+        status:
           type: string
-          description: Name of the posting
-          example: "Marketing Manager"
-        code:
-          type: string
-          description: A unique code that can be displayed. For referencing and receiving job postings through the API, use :id instead
-          example: "3AFA41"
-        starts_on:
+          enum: [pending, active, expiring, expired, renewing]
+          description: Current compliance status of the employee's qualification assignment
+          example: "active"
+        expires_on:
           type: string
           format: date
-          description: Planned start date for the position.
-          example: "2025-10-01"
-        location:
+          nullable: true
+          description: Current expiry date of the employee's qualification assignment
+          example: "2026-12-31"
+        created_at:
           type: string
-          description: The work location of the job
-          example: "St.Wendel"
-        schedule:
+          format: date-time
+          description: When the qualification was assigned to the employee
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
           type: string
-          description: Employment schedule type
-          enum: ["full_time", "part_time", "contract"]
-        workplace:
+          format: date-time
+          description: When the qualification was last updated
+          example: "2024-06-20T14:22:00.000+02:00"
+        qualification:
+          type: object
+          description: The qualification details
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
+            name:
+              type: string
+              example: "First Aider"
+            description:
+              type: string
+              nullable: true
+              example: "Certified first aid training"
+
+    EmployeeSkill:
+      type: object
+      properties:
+        id:
           type: string
-          description: Work arrangement type
-          enum: ["on_site", "hybrid", "remote"]
+          format: uuid
+          description: Unique identifier for the employee skill
+          example: "c3d4e5f6-a7b8-9012-cdef-345678901234"
+        level:
+          type: integer
+          description: The current level of the skill
+          example: 4
+        created_at:
+          type: string
+          format: date-time
+          description: When the skill was assigned to the employee
+          example: "2024-03-15T09:00:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the skill was last updated
+          example: "2024-06-20T14:22:00.000+02:00"
+        skill:
+          type: object
+          description: The assigned skill
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: "d4e5f6a7-b8c9-0123-defa-456789012345"
+            name:
+              type: string
+              example: "German"
+
+    EmployeeUpdate:
+      allOf:
+        - $ref: "#/components/schemas/Employee"
+
+    Error:
+      type: object
+      properties:
+        errors:
+          type: object
+          properties:
+            status:
+              type: string
+              description: The HTTP status code
+            title:
+              type: string
+            details:
+              type: string
+              description: An explanation, not always present
+
+    Instruction:
+      type: object
+      description: An instruction configured for the authenticated company. Employee completion data is available from assignment endpoints.
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique identifier for the instruction
+          example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+        name:
+          type: string
+          description: Instruction name
+          example: "Fire safety briefing"
+        key:
+          type: string
+          nullable: true
+          description: Company-unique instruction key, if configured
+          example: "BS-001"
         description:
           type: string
-          description: A text describing the job profile. Some basic HTML is ok.
-          example: "<strong>This is awesome</strong>"
+          nullable: true
+          description: Instruction description
+        kind:
+          type: string
+          enum: [work_instruction, operating_instruction, standard_operating_procedure, process_description, policy, mandatory_training, service_regulation, inspection_plan, emergency_plan, risk_assessment, form, annex, checklist, ppe_instruction, other]
+          description: Instruction type
+          example: "work_instruction"
+        renewal_required:
+          type: boolean
+          nullable: true
+          description: Whether the instruction requires renewal
+          example: true
+        renewal_period_months:
+          type: integer
+          nullable: true
+          description: Renewal interval in months
+          example: 12
+        archived_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the instruction was archived; null when it is active
+        created_at:
+          type: string
+          format: date-time
+          description: When the instruction was configured
+        updated_at:
+          type: string
+          format: date-time
+          description: When the instruction configuration was last updated
 
+    InstructionEmployee:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The unique identifier of the employee
+          example: "9c4d5145-7622-4384-8903-fae83500d736"
+        first_name:
+          type: string
+          description: The first name of the employee
+          example: "Matthias"
+        name:
+          type: string
+          description: The last name of the employee
+          example: "Prinz"
+        full_name:
+          type: string
+          description: The full name of the employee
+          example: "Matthias Prinz"
+        employee_number:
+          type: string
+          nullable: true
+          description: The employee number
+          example: "001"
+        status:
+          type: string
+          enum: [pending, queued, requested, active, expiring, expired, outdated]
+          description: Current compliance status of this employee's instruction assignment. `outdated` means the employee's recorded training is not for the instruction's current revision.
+          example: "active"
+        expires_on:
+          type: string
+          format: date
+          nullable: true
+          description: The expiration date of the instruction for this employee
+          example: "2026-12-31"
+        created_at:
+          type: string
+          format: date-time
+          description: When the instruction was first assigned to the employee (from employee_instructions record)
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the instruction data was last updated (status or expires_on changed)
+          example: "2024-06-20T14:22:00.000+02:00"
 
     JobApplication:
       type: object
@@ -1674,21 +1803,7 @@ components:
         description:
           type: string
           example: "SpenditCard"
-    
-    Error:
-      type: object
-      properties:
-        errors:
-          type: object
-          properties:
-            status:
-              type: string
-              description: The HTTP status code
-            title:
-              type: string
-            details:
-              type: string
-              description: An explanation, not always present
+
     JobApplicationRequest:
       type: object
       required:
@@ -1767,37 +1882,7 @@ components:
             street: "Hauptstraße 1"
             zip_code: "66606"
             city: "St. Wendel"
-    ApplicationField:
-      type: object
-      required:
-        - key
-        - title
-        - type
-      properties:
-        key:
-          type: string
-          description: The key to use in `answers`
-          example: "zip_code"
-        title:
-          type: string
-          description: The field's name in Tajo (German)
-          example: "PLZ"
-        type:
-          type: string
-          enum: ["string", "text", "integer", "decimal", "currency", "date", "boolean", "selection"]
-          description: How to send the value, see `GET /career/application_fields`
-        options:
-          type: array
-          description: Only for `selection`. The allowed values.
-          items:
-            type: object
-            properties:
-              value:
-                type: string
-                description: The value to send
-              label:
-                type: string
-                description: What Tajo shows
+
     JobApplicationResponse:
       type: object
       properties:
@@ -1861,6 +1946,65 @@ components:
           example:
             - "„available_on“ ist kein Datum im Format JJJJ-MM-TT, die Angabe wurde nicht übernommen."
 
+    JobPosting:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          description: Name of the posting
+          example: "Marketing Manager"
+        code:
+          type: string
+          description: A unique code that can be displayed. For referencing and receiving job postings through the API, use :id instead
+          example: "3AFA41"
+        starts_on:
+          type: string
+          format: date
+          description: Planned start date for the position.
+          example: "2025-10-01"
+        location:
+          type: string
+          description: The work location of the job
+          example: "St.Wendel"
+        schedule:
+          type: string
+          description: Employment schedule type
+          enum: ["full_time", "part_time", "contract"]
+        workplace:
+          type: string
+          description: Work arrangement type
+          enum: ["on_site", "hybrid", "remote"]
+        description:
+          type: string
+          description: A text describing the job profile. Some basic HTML is ok.
+          example: "<strong>This is awesome</strong>"
+
+    PaginationMeta:
+      type: object
+      properties:
+        current_page:
+          type: integer
+          description: The current page number
+          example: 1
+        per_page:
+          type: integer
+          description: Number of items per page
+          example: 50
+        total_count:
+          type: integer
+          description: Total number of items available
+          example: 2
+        total_pages:
+          type: integer
+          description: Total number of pages
+          example: 1
+        has_next_page:
+          type: boolean
+          description: Whether there are more pages available
+          example: false
+
     Qualification:
       type: object
       description: A qualification configured for the authenticated company. Employee-specific completion data is available from assignment endpoints.
@@ -1895,55 +2039,6 @@ components:
           type: string
           format: date-time
           description: When the qualification configuration was last updated
-
-    EmployeeQualification:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-          description: Unique identifier for the employee qualification
-          example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-        level:
-          type: integer
-          description: Current derived qualification level. It reflects the highest applicable training level.
-          example: 2
-        status:
-          type: string
-          enum: [pending, active, expiring, expired, renewing]
-          description: Current compliance status of the employee's qualification assignment
-          example: "active"
-        expires_on:
-          type: string
-          format: date
-          nullable: true
-          description: Current expiry date of the employee's qualification assignment
-          example: "2026-12-31"
-        created_at:
-          type: string
-          format: date-time
-          description: When the qualification was assigned to the employee
-          example: "2024-01-15T10:30:00.000+01:00"
-        updated_at:
-          type: string
-          format: date-time
-          description: When the qualification was last updated
-          example: "2024-06-20T14:22:00.000+02:00"
-        qualification:
-          type: object
-          description: The qualification details
-          properties:
-            id:
-              type: string
-              format: uuid
-              example: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
-            name:
-              type: string
-              example: "First Aider"
-            description:
-              type: string
-              nullable: true
-              example: "Certified first aid training"
 
     QualificationEmployee:
       type: object
@@ -1996,30 +2091,6 @@ components:
           description: When the qualification data was last updated (level, status, or expires_on changed)
           example: "2024-06-20T14:22:00.000+02:00"
 
-    PaginationMeta:
-      type: object
-      properties:
-        current_page:
-          type: integer
-          description: The current page number
-          example: 1
-        per_page:
-          type: integer
-          description: Number of items per page
-          example: 50
-        total_count:
-          type: integer
-          description: Total number of items available
-          example: 2
-        total_pages:
-          type: integer
-          description: Total number of pages
-          example: 1
-        has_next_page:
-          type: boolean
-          description: Whether there are more pages available
-          example: false
-
     Skill:
       type: object
       description: A skill configured for the authenticated company. Employee proficiency data is available from assignment endpoints.
@@ -2042,39 +2113,6 @@ components:
           format: date-time
           description: When the skill configuration was last updated
 
-    EmployeeSkill:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-          description: Unique identifier for the employee skill
-          example: "c3d4e5f6-a7b8-9012-cdef-345678901234"
-        level:
-          type: integer
-          description: The current level of the skill
-          example: 4
-        created_at:
-          type: string
-          format: date-time
-          description: When the skill was assigned to the employee
-          example: "2024-03-15T09:00:00.000+01:00"
-        updated_at:
-          type: string
-          format: date-time
-          description: When the skill was last updated
-          example: "2024-06-20T14:22:00.000+02:00"
-        skill:
-          type: object
-          description: The assigned skill
-          properties:
-            id:
-              type: string
-              format: uuid
-              example: "d4e5f6a7-b8c9-0123-defa-456789012345"
-            name:
-              type: string
-              example: "German"
     SkillEmployee:
       type: object
       properties:
@@ -2119,154 +2157,123 @@ components:
               nullable: true
               example: "015"
 
-    Instruction:
+    SubCompany:
       type: object
-      description: An instruction configured for the authenticated company. Employee completion data is available from assignment endpoints.
+      required:
+        - id
+        - name
       properties:
         id:
           type: string
-          format: uuid
-          description: Unique identifier for the instruction
-          example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          readOnly: true
+          example: "ab123456-7890-1234-5678-9abcdef01234"
         name:
           type: string
-          description: Instruction name
-          example: "Fire safety briefing"
-        key:
+          description: The name of the sub company
+          example: "Tajo GmbH"
+        created_at:
           type: string
-          nullable: true
-          description: Company-unique instruction key, if configured
-          example: "BS-001"
+          format: date-time
+          description: When the sub company was created
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the sub company was last updated
+          example: "2024-03-20T14:22:00.000+01:00"
+
+    Unit:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          readOnly: true
+          example: "ef901234-5678-9abc-def0-123456789012"
+        name:
+          type: string
+          description: The name of the organizational unit
+          example: "Product Development"
         description:
           type: string
           nullable: true
-          description: Instruction description
-        kind:
-          type: string
-          enum: [work_instruction, operating_instruction, standard_operating_procedure, process_description, policy, mandatory_training, service_regulation, inspection_plan, emergency_plan, risk_assessment, form, annex, checklist, ppe_instruction, other]
-          description: Instruction type
-          example: "work_instruction"
-        renewal_required:
-          type: boolean
-          nullable: true
-          description: Whether the instruction requires renewal
-          example: true
-        renewal_period_months:
-          type: integer
-          nullable: true
-          description: Renewal interval in months
-          example: 12
-        archived_at:
-          type: string
-          format: date-time
-          nullable: true
-          description: When the instruction was archived; null when it is active
-        created_at:
-          type: string
-          format: date-time
-          description: When the instruction was configured
-        updated_at:
-          type: string
-          format: date-time
-          description: When the instruction configuration was last updated
-
-    EmployeeInstruction:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-          description: Unique identifier for the employee instruction
-          example: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
-        status:
-          type: string
-          enum: [pending, queued, requested, active, expiring, expired, outdated]
-          description: Current compliance status of the employee's instruction assignment. `outdated` means the employee's recorded training is not for the instruction's current revision.
-          example: "active"
-        expires_on:
-          type: string
-          format: date
-          nullable: true
-          description: The expiration date of the instruction
-          example: "2026-12-31"
-        created_at:
-          type: string
-          format: date-time
-          description: When the instruction was assigned to the employee
-          example: "2024-01-15T10:30:00.000+01:00"
-        updated_at:
-          type: string
-          format: date-time
-          description: When the instruction was last updated
-          example: "2024-06-20T14:22:00.000+02:00"
-        instruction:
+          description: A description of the unit's purpose
+          example: "Main product development unit"
+        sub_company:
           type: object
-          description: The assigned instruction
+          nullable: true
+          description: The sub company this unit belongs to
           properties:
             id:
               type: string
-              format: uuid
+              example: "ab123456-7890-1234-5678-9abcdef01234"
+            name:
+              type: string
+              example: "Tajo GmbH"
+        parent:
+          type: object
+          nullable: true
+          description: The parent unit (for hierarchical structures)
+          properties:
+            id:
+              type: string
               example: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
             name:
               type: string
-              example: "Brandschutzunterweisung"
-            key:
-              type: string
-              nullable: true
-              description: Unique key for the instruction
-              example: "BS-001"
-            kind:
-              type: string
-              enum: [work_instruction, operating_instruction, standard_operating_procedure, process_description, policy, mandatory_training, service_regulation, inspection_plan, emergency_plan, risk_assessment, form, annex, checklist, ppe_instruction, other]
-              description: The type of instruction
-              example: "work_instruction"
-
-    InstructionEmployee:
-      type: object
-      properties:
-        id:
-          type: string
-          format: uuid
-          description: The unique identifier of the employee
-          example: "9c4d5145-7622-4384-8903-fae83500d736"
-        first_name:
-          type: string
-          description: The first name of the employee
-          example: "Matthias"
-        name:
-          type: string
-          description: The last name of the employee
-          example: "Prinz"
-        full_name:
-          type: string
-          description: The full name of the employee
-          example: "Matthias Prinz"
-        employee_number:
-          type: string
-          nullable: true
-          description: The employee number
-          example: "001"
-        status:
-          type: string
-          enum: [pending, queued, requested, active, expiring, expired, outdated]
-          description: Current compliance status of this employee's instruction assignment. `outdated` means the employee's recorded training is not for the instruction's current revision.
-          example: "active"
-        expires_on:
-          type: string
-          format: date
-          nullable: true
-          description: The expiration date of the instruction for this employee
-          example: "2026-12-31"
+              example: "Engineering"
         created_at:
           type: string
           format: date-time
-          description: When the instruction was first assigned to the employee (from employee_instructions record)
+          description: When the unit was created
           example: "2024-01-15T10:30:00.000+01:00"
         updated_at:
           type: string
           format: date-time
-          description: When the instruction data was last updated (status or expires_on changed)
-          example: "2024-06-20T14:22:00.000+02:00"
+          description: When the unit was last updated
+          example: "2024-03-20T14:22:00.000+01:00"
+
+    WorkSite:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          readOnly: true
+          example: "cd567890-1234-5678-9abc-def012345678"
+        name:
+          type: string
+          description: The name of the work site
+          example: "Berlin Office"
+        code:
+          type: string
+          nullable: true
+          description: An optional code for the work site
+          example: "BER-001"
+        sub_company:
+          type: object
+          nullable: true
+          description: The sub company this work site belongs to
+          properties:
+            id:
+              type: string
+              example: "ab123456-7890-1234-5678-9abcdef01234"
+            name:
+              type: string
+              example: "Tajo GmbH"
+        created_at:
+          type: string
+          format: date-time
+          description: When the work site was created
+          example: "2024-01-15T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          description: When the work site was last updated
+          example: "2024-03-20T14:22:00.000+01:00"
 
   securitySchemes:
     BearerAuth:
