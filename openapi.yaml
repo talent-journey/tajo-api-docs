@@ -1291,6 +1291,7 @@ components:
       location: "St.Wendel"
       schedule: full_time
       workplace: hybrid
+      custom_division: "Marketing & Kommunikation"
       created_at: "2024-11-02T16:56:07.783+01:00"
       updated_at: "2025-01-04T09:11:59.082+01:00"
       description: "<strong>This is awesome</strong>"
@@ -2024,7 +2025,8 @@ components:
         starts_on:
           type: string
           format: date
-          description: Planned start date for the position.
+          nullable: true
+          description: Planned start date for the position. If empty, the position is available immediately.
           example: "2025-10-01"
         location:
           type: string
@@ -2038,6 +2040,11 @@ components:
           type: string
           description: Work arrangement type
           enum: ["on_site", "hybrid", "remote"]
+        custom_division:
+          type: string
+          nullable: true
+          description: Public name of the department. This may differ from the internal division name.
+          example: "Marketing & Kommunikation"
         description:
           type: string
           description: A text describing the job profile. Some basic HTML is ok.
