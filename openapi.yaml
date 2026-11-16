@@ -19,12 +19,13 @@ x-tagGroups:
   tags:
     - Job Postings
     - Job Applications
+    - Application Fields
 - name: Settings
   tags:
     - Custom Attributes
 info:
   title: Tajo API
-  version: 1.1.0  # Increment this with each deployment
+  version: 1.2.0  # Increment this with each deployment
   x-logo:
     url: "logo.png"
 
@@ -90,12 +91,57 @@ info:
       curl -H "Authorization: Bearer YOUR_TOKEN_HERE" https://tajo.pro/api/v1/employees
     ```
 
+    A missing, unknown or revoked access key is answered with `401 Unauthorized`.
+
+    # ⚠️ Errors and limits
+    Errors use the HTTP status code and a JSON body with an `errors` object:
+
+    ```
+    {
+      "errors": {
+        "status": "404",
+        "title": "Record not found.",
+        "details": "…"
+      }
+    }
+    ```
+
+    - **400 Bad Request**: the request body could not be read, e.g. malformed JSON.
+    - **401 Unauthorized**: the access key is missing, unknown or revoked.
+    - **404 Not Found**: the requested record doesn't exist or isn't visible to the access key.
+    - **429 Too Many Requests**: more than 100 requests per minute from one IP address. The `Retry-After` header says how many seconds to wait.
+    - **500 Internal Server Error**: something went wrong on our side. Please contact us.
+
+    Creating a job application answers validation errors with `422` and a format of its own, see the endpoint.
+
     # Skill Center
     Skill Center endpoints are read-only. Catalog endpoints return configured qualifications, skills, and instructions for the authenticated company, including items that have no employee assignment. Assignment endpoints return the current relationship between an employee and a catalog item.
 
     Qualifications and instructions use a compliance `status` and may have an `expires_on` date. Skills do not have a compliance status or expiry; their `level` is a numeric proficiency measurement.
 
     For work-activity and appointment requirement checks in Tajo, qualification and instruction assignments with status `active` or `expiring` are currently considered valid. Preserve all returned statuses rather than deriving compliance solely from `expires_on`.
+
+    # Career
+    The career endpoints connect an external career site or applicant portal to Tajo's recruiting. They work
+    without Tajo's own career site: read the active job postings and send applications into the first stage of the
+    job's funnel.
+
+    Besides the applicant's contact details, an application can carry details for the personnel file, keyed by the
+    field's key (`answers`). Tajo shows them in the application and offers them for taking over into the personnel
+    file when the applicant is hired. `GET /career/application_fields` lists the keys the company allows, with their
+    type and choices.
+
+    Only details an application may ask for are allowed: salutation, academic title, preferred name, school and
+    vocational qualification, address, driver's licence and the company's custom profile fields (except those that
+    reference a person). Bank, tax, social security and health insurance details as well as characteristics an
+    employer must not base a hiring decision on (e.g. birthday, nationality, religion, sex) are never stored; they
+    are collected later during preboarding.
+
+    An application is never rejected because of an optional detail: details Tajo can't use (unknown or not allowed
+    keys, values that don't match the field) are left out, the application is created and the response lists them
+    in `warnings`. Check `warnings` while setting up an integration to catch typos in keys and values.
+
+    Validation messages and warnings of the career endpoints are in German, as they are meant to be shown to people.
 
 servers:
   - url: https://tajo.pro/api/v1
@@ -620,61 +666,54 @@ paths:
     post:
       summary: Create a job application
       description: |
-        This endpoint allows you to submit a new job application for a specific job posting. The application data is submitted as multipart form data and creates a candidate record along with the application.
-        
+        This endpoint allows you to submit a new job application for a specific job posting. It creates a candidate record along with the application in the first stage of the job posting's funnel.
+
         ## Notes
-        
+
+        - Send `multipart/form-data` when attaching files, otherwise JSON works as well. In multipart requests, send answers as `answers[street]`, `answers[zip_code]` etc.
         - Multiple file attachments (resumes, cover letters, etc.) can be uploaded using the `files` field
         - The `accepted_job_pool_at` timestamp is automatically generated when `accepted_job_pool` is set to true
+        - Details for the personnel file go into `answers`, keyed by the field keys from `GET /career/application_fields`
+        - Only a missing first name, last name or email rejects the application (`422`). Optional details that can't be used (`available_on`, `salary_expectation`, `answers`) are left out and listed in `warnings`; the application is created anyway
+        - An unknown `job_posting_id` creates a speculative application (job posting "Initiativbewerbungen"), an application for a job posting that is no longer active is still accepted. Both are reported in `warnings`, and `job_posting` in the response shows where the application ended up
       tags:
         - Job Applications
       requestBody:
         required: true
         content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobApplicationRequest'
+            example:
+              job_posting_id: "f4f6d2e7-b35a-4587-a839-d05ac7cdb415"
+              first_name: "Franz"
+              name: "Meier"
+              email: "franz@example.com"
+              phone: "+49 123 456789"
+              message: "Hi. I am very interested in this position."
+              available_on: "2027-01-01"
+              salary_expectation: 52000
+              source: "Example career portal"
+              utm_source: "indeed"
+              accepted_job_pool: true
+              answers:
+                salutation: "mr"
+                street: "Hauptstraße 1"
+                zip_code: "66606"
+                city: "St. Wendel"
+                drivers_licence: "B"
           multipart/form-data:
             schema:
-              type: object
-              required:
-                - first_name
-                - name
-                - email
-              properties:
-                job_posting_id:
-                  type: string
-                  format: uuid
-                  description: The unique identifier of the job posting for which the application is being submitted. If left blank, the application will be marked as an initial application without a specific job posting.
-                  example: "f4f6d2e7-b35a-4587-a839-d05ac7cdb415"
-                first_name:
-                  type: string
-                  description: The applicant's first name
-                  example: "Franz"
-                name:
-                  type: string
-                  description: The applicant's last name
-                  example: "Meier"
-                email:
-                  type: string
-                  format: email
-                  description: The applicant's email address
-                  example: "franz@example.com"
-                message:
-                  type: string
-                  description: The application message or cover letter text
-                  example: "Hi. I am very interested in this position and would like to apply. Please find my resume attached."
-                phone:
-                  type: string
-                  description: The applicant's phone number (optional)
-                  example: "+49 123 456789"
-                accepted_job_pool:
-                  type: boolean
-                  description: Indicates whether the candidate accepts being added to the job pool for future opportunities
-                  example: true
-                files:
-                  type: array
-                  items:
-                    type: string
-                    format: binary
-                  description: Multiple file attachments (e.g., resume, cover letter, certificates)
+              allOf:
+                - $ref: '#/components/schemas/JobApplicationRequest'
+                - type: object
+                  properties:
+                    files:
+                      type: array
+                      items:
+                        type: string
+                        format: binary
+                      description: Multiple file attachments (e.g., resume, cover letter, certificates)
       responses:
         '200':
           description: Successfully created job application
@@ -692,6 +731,85 @@ paths:
                   email: "franz@example.com"
                   phone: null
                   accepted_job_pool_at: "2026-02-10T14:09:39.750+01:00"
+                job_posting:
+                  id: "f4f6d2e7-b35a-4587-a839-d05ac7cdb415"
+                  name: "Marketing Manager (m/w/d)"
+                warnings:
+                  - "„strasse“ ist unbekannt oder darf in Bewerbungen nicht übermittelt werden, die Angabe wurde nicht übernommen."
+        '400':
+          $ref: '#/components/responses/400'
+        '401':
+          $ref: '#/components/responses/401'
+        '422':
+          description: First name, last name or email is missing, or the company has no job posting for speculative applications. Nothing was saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: array
+                    description: The messages, ready to be shown to the applicant
+                    items:
+                      type: string
+                  fields:
+                    type: object
+                    description: The message for each request parameter, e.g. to show it next to the right form field
+                    additionalProperties:
+                      type: string
+              example:
+                error:
+                  - "Nachname muss ausgefüllt werden"
+                  - "E-Mail-Adresse muss ausgefüllt werden"
+                fields:
+                  name: "muss ausgefüllt werden"
+                  email: "muss ausgefüllt werden"
+        '429':
+          $ref: '#/components/responses/429'
+
+  /career/application_fields:
+    get:
+      summary: List the personnel file fields an application may send
+      description: |
+        Returns the keys accepted in `answers` when creating a job application, with their type and, for selections, the allowed values. The list depends on the company's profile fields, so read it when setting up the integration and whenever the mapping should be refreshed.
+
+        Values are sent as follows: `string` and `text` as text, `integer` as whole number, `decimal` and `currency` as number (with a decimal point), `date` as `YYYY-MM-DD`, `boolean` as `true`/`false` and `selection` as one of the option `value`s.
+
+        This list is not paginated and ordered by `key`.
+      tags:
+        - Application Fields
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ApplicationField'
+              example:
+                - key: "city"
+                  title: "Ort"
+                  type: "string"
+                - key: "drivers_licence"
+                  title: "Führerschein"
+                  type: "string"
+                - key: "salutation"
+                  title: "Anrede"
+                  type: "selection"
+                  options:
+                    - value: "mr"
+                      label: "Herr"
+                    - value: "ms"
+                      label: "Frau"
+                - key: "custom_000003"
+                  title: "T-Shirt-Größe"
+                  type: "selection"
+                  options:
+                    - value: "m"
+                      label: "M"
+                    - value: "l"
+                      label: "L"
 
   /career/job_postings:
     get:
@@ -1552,6 +1670,129 @@ components:
           type: string
           example: "SpenditCard"
     
+    Error:
+      type: object
+      properties:
+        errors:
+          type: object
+          properties:
+            status:
+              type: string
+              description: The HTTP status code
+            title:
+              type: string
+            details:
+              type: string
+              description: An explanation, not always present
+    JobApplicationRequest:
+      type: object
+      required:
+        - first_name
+        - name
+        - email
+      properties:
+        job_posting_id:
+          type: string
+          format: uuid
+          description: The unique identifier of the job posting for which the application is being submitted. If left blank, the application will be marked as an initial application without a specific job posting. If it isn't a job posting of the company, the application becomes an initial application as well, with a warning.
+          example: "f4f6d2e7-b35a-4587-a839-d05ac7cdb415"
+        first_name:
+          type: string
+          description: The applicant's first name
+          example: "Franz"
+        name:
+          type: string
+          description: The applicant's last name
+          example: "Meier"
+        email:
+          type: string
+          format: email
+          description: The applicant's email address
+          example: "franz@example.com"
+        message:
+          type: string
+          description: The application message or cover letter text. Basic HTML is allowed and sanitized.
+          example: "Hi. I am very interested in this position and would like to apply. Please find my resume attached."
+        phone:
+          type: string
+          description: The applicant's phone number (optional)
+          example: "+49 123 456789"
+        available_on:
+          type: string
+          format: date
+          description: The earliest possible start date (`YYYY-MM-DD`). Left out with a warning if it isn't a date.
+          example: "2027-01-01"
+        salary_expectation:
+          type: integer
+          description: The expected yearly salary in euros, a whole number above 0. Left out with a warning otherwise.
+          example: 52000
+        source:
+          type: string
+          maxLength: 100
+          description: Where the application comes from, e.g. the name of the career portal. Shown in Tajo's source analytics.
+          example: "Example career portal"
+        utm_source:
+          type: string
+          example: "indeed"
+        utm_medium:
+          type: string
+          example: "cpc"
+        utm_campaign:
+          type: string
+          example: "spring-2027"
+        utm_term:
+          type: string
+        utm_content:
+          type: string
+        accepted_job_pool:
+          type: boolean
+          description: Indicates whether the candidate accepts being added to the job pool for future opportunities
+          example: true
+        answers:
+          type: object
+          description: |
+            Details for the personnel file, keyed by the field keys from `GET /career/application_fields`. Each value is a single value of the field's type; empty values are ignored. Unknown or not allowed keys and values that don't match the field are left out and listed in `warnings`.
+          additionalProperties:
+            type:
+              - string
+              - number
+              - boolean
+          example:
+            salutation: "mr"
+            street: "Hauptstraße 1"
+            zip_code: "66606"
+            city: "St. Wendel"
+    ApplicationField:
+      type: object
+      required:
+        - key
+        - title
+        - type
+      properties:
+        key:
+          type: string
+          description: The key to use in `answers`
+          example: "zip_code"
+        title:
+          type: string
+          description: The field's name in Tajo (German)
+          example: "PLZ"
+        type:
+          type: string
+          enum: ["string", "text", "integer", "decimal", "currency", "date", "boolean", "selection"]
+          description: How to send the value, see `GET /career/application_fields`
+        options:
+          type: array
+          description: Only for `selection`. The allowed values.
+          items:
+            type: object
+            properties:
+              value:
+                type: string
+                description: The value to send
+              label:
+                type: string
+                description: What Tajo shows
     JobApplicationResponse:
       type: object
       properties:
@@ -1596,6 +1837,24 @@ components:
               format: date-time
               description: Timestamp when the candidate accepted being added to the job pool
               example: "2026-02-10T14:09:39.750+01:00"
+        job_posting:
+          type: object
+          description: The job posting the application was added to
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: "f4f6d2e7-b35a-4587-a839-d05ac7cdb415"
+            name:
+              type: string
+              example: "Marketing Manager (m/w/d)"
+        warnings:
+          type: array
+          description: Only present when details were left out or the job posting is unknown or no longer active. Each entry names the detail and why it couldn't be used.
+          items:
+            type: string
+          example:
+            - "„available_on“ ist kein Datum im Format JJJJ-MM-TT, die Angabe wurde nicht übernommen."
 
     Qualification:
       type: object
@@ -2009,20 +2268,63 @@ components:
       type: http
       scheme: bearer
   responses:
+    "400":
+      description: The request body could not be read, e.g. malformed JSON
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            errors:
+              status: "400"
+              title: "Bad Request"
+              details: "The request body could not be read. Please send valid JSON with the header Content-Type: application/json, or multipart/form-data."
+    "401":
+      description: The access key is missing, unknown or revoked
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            errors:
+              status: "401"
+              title: "Unauthorized"
+              details: "The API access key is missing, unknown or revoked. Send it as a Bearer token in the Authorization header."
     "404":
       description: Not found
       content:
         application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
           example:
             errors:
-            - status: "404"
-              title: "Record not found"
+              status: "404"
+              title: "Record not found."
     "422":
       description: Unprocessable entity
       content:
         application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
           example:
             errors:
-            - status: "422"
-              title: "Unprocessable entity"
+              status: "422"
+              title: "Unprocessable Entity"
               details: "Name cannot be blank"
+    "429":
+      description: More than 100 requests per minute
+      headers:
+        Retry-After:
+          description: Seconds to wait before the next request
+          schema:
+            type: integer
+            example: 60
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            errors:
+              status: "429"
+              title: "Too Many Requests"
+              details: "At most 100 requests per minute are allowed. Please retry after 60 seconds."
