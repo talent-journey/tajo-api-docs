@@ -25,6 +25,9 @@ x-tagGroups:
 - name: Settings
   tags:
     - Custom Attributes
+- name: AI Connections (MCP)
+  tags:
+    - AI Connections Overview
 tags:
   - name: Skill Center Overview
     x-displayName: Overview
@@ -57,6 +60,65 @@ tags:
       in `warnings`. Check `warnings` while setting up an integration to catch typos in keys and values.
 
       Validation messages and warnings of the career endpoints are in German, as they are meant to be shown to people.
+  - name: AI Connections Overview
+    x-displayName: Overview
+    description: |
+      Besides this REST API, Tajo runs an MCP server. Through it, people connect their AI assistant (Claude,
+      ChatGPT, Microsoft Copilot, Cursor and other apps that support the Model Context Protocol) to Tajo and ask
+      questions like "Who in my team is on vacation next week?" or "Whose forklift licence expires in the next
+      60 days?". The assistant fetches the answer live from Tajo.
+
+      ## REST API or MCP?
+
+      - **REST API:** made for integrations, synchronisations and career portals. It acts as the company, through
+        an API access key an admin creates. It reads master data and creates job applications.
+      - **AI connection (MCP):** made for AI assistants. It acts as one person, with exactly the permissions this
+        person has in Tajo, and signs in with OAuth in the AI app, using the person's Tajo login (including
+        two-factor authentication). If the company allows changes, an app can also request and cancel the person's
+        own absences, decide absence requests and complete to-dos.
+
+      There are no connections without a person (service accounts) through MCP. For automated processes, use the
+      REST API with an access key.
+
+      ## Turning it on
+
+      1. AI connections are available on request. Please contact support@tajo.pro to enable them for your company.
+      2. In Tajo, someone allowed to manage permissions switches them on under **Einstellungen › KI-Verbindungen**.
+         They are off by default.
+      3. On that page, admins choose who may connect (everyone with a Tajo login or certain permission teams), which
+         tools apps may use, and whether apps may change anything (off by default). The page also lists all
+         connected apps, and admins can disconnect each of them. Switching off takes effect immediately.
+
+      ## Connecting an AI app
+
+      1. In the AI app, add a custom connector (MCP server) with the address `https://www.tajo.pro/mcp`.
+      2. The app opens the Tajo sign-in. The person signs in as usual and confirms which app may access which company.
+      3. Under **Mein Profil › Verbundene KI-Apps**, people see their connections and can disconnect them at any time.
+
+      ## What apps can access
+
+      Apps see exactly what the connected person may see in Tajo, never more. The tools cover the person's own
+      account and to-dos, finding and viewing talents, absences and absence balances, and skills, qualifications
+      and instructions. The settings page in Tajo always shows the current list of tools.
+
+      Apps never get salaries and compensation, bank, tax and social security details, health data, disability
+      details, documents, or the contents of feedback conversations and reviews. There are no bulk exports, no tools
+      that rate or rank people, and apps can't delete anything.
+
+      Tajo logs which app called which tool for whom and when, but not what was asked or what came back. Changes made
+      through an app appear in the company's audit log with the app's name.
+
+      ## For developers of MCP clients
+
+      - **Transport:** Streamable HTTP at `https://www.tajo.pro/mcp`.
+      - **Authorization:** OAuth 2.1 with PKCE (`S256`). Clients discover the authorization server through
+        `https://www.tajo.pro/.well-known/oauth-protected-resource/mcp` and
+        `https://www.tajo.pro/.well-known/oauth-authorization-server`, and register themselves through dynamic
+        client registration or a client ID metadata document.
+      - **Scopes:** `tajo:read` and `tajo:write`. Write access is only granted if the company allows changes.
+      - **Limits:** 120 requests per minute per connection and 1,000 per company. A connection ends after 30 days
+        without a request; the app then asks the person to connect again.
+      - A connection always belongs to one company. People in several companies connect once per company.
 info:
   title: Tajo API
   version: 1.2.0  # Increment this with each deployment
