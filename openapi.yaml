@@ -6,6 +6,7 @@ x-tagGroups:
     - Assets
 - name: Skill Center
   tags:
+    - Skill Center Overview
     - Qualifications
     - Skills
     - Instructions
@@ -17,12 +18,45 @@ x-tagGroups:
     - Units
 - name: Career
   tags:
+    - Career Overview
     - Job Postings
     - Job Applications
     - Application Fields
 - name: Settings
   tags:
     - Custom Attributes
+tags:
+  - name: Skill Center Overview
+    x-displayName: Overview
+    description: |
+      Skill Center endpoints are read-only. Catalog endpoints return configured qualifications, skills, and instructions for the authenticated company, including items that have no employee assignment. Assignment endpoints return the current relationship between an employee and a catalog item.
+
+      Qualifications and instructions use a compliance `status` and may have an `expires_on` date. Skills do not have a compliance status or expiry; their `level` is a numeric proficiency measurement.
+
+      For work-activity and appointment requirement checks in Tajo, qualification and instruction assignments with status `active` or `expiring` are currently considered valid. Preserve all returned statuses rather than deriving compliance solely from `expires_on`.
+  - name: Career Overview
+    x-displayName: Overview
+    description: |
+      The career endpoints connect an external career site or applicant portal to Tajo's recruiting. They work
+      without Tajo's own career site: read the active job postings and send applications into the first stage of the
+      job's funnel.
+
+      Besides the applicant's contact details, an application can carry details for the personnel file, keyed by the
+      field's key (`answers`). Tajo shows them in the application and offers them for taking over into the personnel
+      file when the applicant is hired. `GET /career/application_fields` lists the keys the company allows, with their
+      type and choices.
+
+      Only details an application may ask for are allowed: salutation, academic title, preferred name, school and
+      vocational qualification, address, driver's licence and the company's custom profile fields (except those that
+      reference a person). Bank, tax, social security and health insurance details as well as characteristics an
+      employer must not base a hiring decision on (e.g. birthday, nationality, religion, sex) are never stored; they
+      are collected later during preboarding.
+
+      An application is never rejected because of an optional detail: details Tajo can't use (unknown or not allowed
+      keys, values that don't match the field) are left out, the application is created and the response lists them
+      in `warnings`. Check `warnings` while setting up an integration to catch typos in keys and values.
+
+      Validation messages and warnings of the career endpoints are in German, as they are meant to be shown to people.
 info:
   title: Tajo API
   version: 1.2.0  # Increment this with each deployment
@@ -113,35 +147,6 @@ info:
     - **500 Internal Server Error**: something went wrong on our side. Please contact us.
 
     Creating a job application answers validation errors with `422` and a format of its own, see the endpoint.
-
-    # Skill Center
-    Skill Center endpoints are read-only. Catalog endpoints return configured qualifications, skills, and instructions for the authenticated company, including items that have no employee assignment. Assignment endpoints return the current relationship between an employee and a catalog item.
-
-    Qualifications and instructions use a compliance `status` and may have an `expires_on` date. Skills do not have a compliance status or expiry; their `level` is a numeric proficiency measurement.
-
-    For work-activity and appointment requirement checks in Tajo, qualification and instruction assignments with status `active` or `expiring` are currently considered valid. Preserve all returned statuses rather than deriving compliance solely from `expires_on`.
-
-    # Career
-    The career endpoints connect an external career site or applicant portal to Tajo's recruiting. They work
-    without Tajo's own career site: read the active job postings and send applications into the first stage of the
-    job's funnel.
-
-    Besides the applicant's contact details, an application can carry details for the personnel file, keyed by the
-    field's key (`answers`). Tajo shows them in the application and offers them for taking over into the personnel
-    file when the applicant is hired. `GET /career/application_fields` lists the keys the company allows, with their
-    type and choices.
-
-    Only details an application may ask for are allowed: salutation, academic title, preferred name, school and
-    vocational qualification, address, driver's licence and the company's custom profile fields (except those that
-    reference a person). Bank, tax, social security and health insurance details as well as characteristics an
-    employer must not base a hiring decision on (e.g. birthday, nationality, religion, sex) are never stored; they
-    are collected later during preboarding.
-
-    An application is never rejected because of an optional detail: details Tajo can't use (unknown or not allowed
-    keys, values that don't match the field) are left out, the application is created and the response lists them
-    in `warnings`. Check `warnings` while setting up an integration to catch typos in keys and values.
-
-    Validation messages and warnings of the career endpoints are in German, as they are meant to be shown to people.
 
 servers:
   - url: https://tajo.pro/api/v1
