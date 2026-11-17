@@ -881,7 +881,10 @@ paths:
   /career/job_postings:
     get:
       summary: List all job postings
-      description: Retrieve a list of all currently active job postings.
+      description: |
+        Retrieve the job postings that applicants can see: live jobs that are shown on the career site and whose
+        end date (`valid_through`) has not passed. Companies without the Tajo career site get all live jobs, since
+        they cannot hide jobs or set an end date.
       tags:
         - Job Postings
       responses:
@@ -890,14 +893,16 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/JobPosting'
+                type: array
+                items:
+                  $ref: '#/components/schemas/JobPosting'
               example:
-                $ref: '#/components/examples/JobPosting'
+                - $ref: '#/components/examples/JobPosting'
 
   /career/job_postings/{id}:
     get:
       summary: Retrieve a job posting
-      description: Retrieve an active job posting by its unique ID.
+      description: Retrieve a job posting by its unique ID. Jobs that are not listed (see `GET /career/job_postings`) return 404.
       parameters:
         - name: id
           in: path
@@ -1292,12 +1297,50 @@ components:
       schedule: full_time
       workplace: hybrid
       custom_division: "Marketing & Kommunikation"
+      valid_through: "2025-12-31"
       created_at: "2024-11-02T16:56:07.783+01:00"
       updated_at: "2025-01-04T09:11:59.082+01:00"
       description: "<strong>This is awesome</strong>"
+      inbound_email: "jobs.musterfirma.373016@inbox.tajo.pro"
       division:
         id: da7c778a-a444-4308-adfe-8b1c5de25f07
         name: Marketing
+      locations:
+        - id: 5f42e3e7-4e23-515a-9dd6-d4ca0fe4106c
+          name: "Zentrale St. Wendel"
+          sub_company:
+            id: 0b9c2f6e-1d7a-4c55-9a3e-2f1d0c8b7a61
+            name: "Musterfirma GmbH"
+          address:
+            street: "Bahnhofstraße 12"
+            zip_code: "66606"
+            city: "St. Wendel"
+            state: null
+            country_code: "DE"
+      sub_companies:
+        - id: 0b9c2f6e-1d7a-4c55-9a3e-2f1d0c8b7a61
+          name: "Musterfirma GmbH"
+      salary:
+        min: 50000.0
+        max: 60000.0
+        currency: EUR
+        period: year
+      contact:
+        name: "Erika Muster"
+        role: "Recruiting"
+        email: "jobs@musterfirma.de"
+        phone: "06851 1234"
+      application_forms:
+        - id: 2a8d6c1e-5b3f-4e7a-8c9d-0e1f2a3b4c5d
+          name: "Bewerbung"
+          button_label: "Jetzt bewerben"
+          apply_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016/apply"
+        - id: 7e6f5d4c-3b2a-4190-8f7e-6d5c4b3a2918
+          name: "Rückruf"
+          button_label: "Rückruf anfordern"
+          apply_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016/apply/7e6f5d4c-3b2a-4190-8f7e-6d5c4b3a2918"
+      header_image_url: "https://jobs.tajo.pro/musterfirma/media/3c2b1a09-8f7e-4d6c-5b4a-392817161514/lg"
+      career_site_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016"
   parameters:
     Page:
       name: page
@@ -2030,12 +2073,13 @@ components:
           example: "2025-10-01"
         location:
           type: string
-          description: The work location of the job
+          nullable: true
+          description: A free text work location. Kept for compatibility; use `locations`, which also covers this value when no work site is chosen.
           example: "St.Wendel"
         schedule:
           type: string
           description: Employment schedule type
-          enum: ["full_time", "part_time", "contract"]
+          enum: ["full_time", "part_time", "full_or_part_time", "contract"]
         workplace:
           type: string
           description: Work arrangement type
@@ -2049,6 +2093,134 @@ components:
           type: string
           description: A text describing the job profile. Some basic HTML is ok.
           example: "<strong>This is awesome</strong>"
+        valid_through:
+          type: string
+          format: date
+          nullable: true
+          description: Last day the job is advertised. After it, the job is no longer listed.
+          example: "2025-12-31"
+        inbound_email:
+          type: string
+          description: Email address that turns incoming mails into applications for this job
+        division:
+          type: object
+          description: The internal department. Not present when the job has none. Show `custom_division` to applicants when it is set.
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        locations:
+          type: array
+          description: |
+            Where the job is. The chosen work sites with their address, or, when none is chosen, one entry with the free
+            text `location` (then `id`, `sub_company` and `address` are null). Empty when neither is set.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                nullable: true
+              name:
+                type: string
+              sub_company:
+                type: object
+                nullable: true
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+              address:
+                type: object
+                nullable: true
+                properties:
+                  street:
+                    type: string
+                    nullable: true
+                  zip_code:
+                    type: string
+                    nullable: true
+                  city:
+                    type: string
+                    nullable: true
+                  state:
+                    type: string
+                    nullable: true
+                  country_code:
+                    type: string
+                    nullable: true
+                    description: ISO 3166-1 alpha-2
+        sub_companies:
+          type: array
+          description: The companies of the group the job is for
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        salary:
+          type: object
+          nullable: true
+          description: The salary range in euros. Null when no salary is given; `min` or `max` alone may be null.
+          properties:
+            min:
+              type: number
+              nullable: true
+            max:
+              type: number
+              nullable: true
+            currency:
+              type: string
+              enum: ["EUR"]
+            period:
+              type: string
+              enum: ["hour", "month", "year"]
+        contact:
+          type: object
+          nullable: true
+          description: The contact person for applicants, the job's own or else the default of the career site. Null when none is set.
+          properties:
+            name:
+              type: string
+              nullable: true
+            role:
+              type: string
+              nullable: true
+            email:
+              type: string
+              nullable: true
+            phone:
+              type: string
+              nullable: true
+        application_forms:
+          type: array
+          description: The ways to apply, the first one being the main one. Applications sent through `POST /career/job_applications` don't need a form.
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              button_label:
+                type: string
+                description: The text for the apply button
+                example: "Jetzt bewerben"
+              apply_url:
+                type: string
+                nullable: true
+                description: The form on the Tajo career site. Null while the career site is not published.
+        header_image_url:
+          type: string
+          nullable: true
+          description: The job's title image (landscape, up to 1920 px). Null without an image or while the career site is not published.
+        career_site_url:
+          type: string
+          nullable: true
+          description: The job's page on the Tajo career site. Null while the career site is not published.
 
     PaginationMeta:
       type: object
