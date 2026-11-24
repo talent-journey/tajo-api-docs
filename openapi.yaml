@@ -882,9 +882,7 @@ paths:
     get:
       summary: List all job postings
       description: |
-        Retrieve the job postings that applicants can see: live jobs that are shown on the career site and whose
-        end date (`valid_through`) has not passed. Companies without the Tajo career site get all live jobs, since
-        they cannot hide jobs or set an end date.
+        Retrieve the job postings that applicants can see: live jobs. Paused, draft and archived jobs are not listed.
       tags:
         - Job Postings
       responses:
@@ -1297,7 +1295,7 @@ components:
       schedule: full_time
       workplace: hybrid
       custom_division: "Marketing & Kommunikation"
-      valid_through: "2025-12-31"
+      valid_through: null
       created_at: "2024-11-02T16:56:07.783+01:00"
       updated_at: "2025-01-04T09:11:59.082+01:00"
       description: "<h2>About us</h2>\n<p>We are a family business.</p>\n<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
@@ -2108,8 +2106,9 @@ components:
           type: string
           format: date
           nullable: true
-          description: Last day the job is advertised. After it, the job is no longer listed.
-          example: "2025-12-31"
+          deprecated: true
+          description: Always null. Job ads no longer have an end date; a job is listed while it is live. Kept so existing integrations don't break.
+          example: null
         inbound_email:
           type: string
           description: Email address that turns incoming mails into applications for this job
