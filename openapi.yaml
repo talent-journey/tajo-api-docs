@@ -1300,7 +1300,8 @@ components:
       valid_through: "2025-12-31"
       created_at: "2024-11-02T16:56:07.783+01:00"
       updated_at: "2025-01-04T09:11:59.082+01:00"
-      description: "<strong>This is awesome</strong>"
+      description: "<h2>About us</h2>\n<p>We are a family business.</p>\n<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
+      body: "<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
       inbound_email: "jobs.musterfirma.373016@inbox.tajo.pro"
       division:
         id: da7c778a-a444-4308-adfe-8b1c5de25f07
@@ -2091,8 +2092,18 @@ components:
           example: "Marketing & Kommunikation"
         description:
           type: string
-          description: A text describing the job profile. Some basic HTML is ok.
-          example: "<strong>This is awesome</strong>"
+          nullable: true
+          description: |
+            The whole job ad as plain HTML (headings, paragraphs, lists, links, no styling). With the Tajo career site
+            it holds the sections the career site shows on every job page (e.g. "About us", benefits, application
+            process) as last published, with the text of the job in its place and without the sections switched off
+            for this job. Without the career site it is the same as `body`.
+          example: "<h2>About us</h2>\n<p>We are a family business.</p>\n<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
+        body:
+          type: string
+          nullable: true
+          description: Only the text written for this job, as plain HTML, e.g. for job boards that add their own company profile.
+          example: "<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
         valid_through:
           type: string
           format: date
@@ -2212,7 +2223,7 @@ components:
               apply_url:
                 type: string
                 nullable: true
-                description: The form on the Tajo career site. Null while the career site is not published.
+                description: The form on the Tajo career site, on the company's own domain when it has one (e.g. https://karriere.musterfirma.de/jobs/…). Null while the career site is not published.
         header_image_url:
           type: string
           nullable: true
@@ -2220,7 +2231,7 @@ components:
         career_site_url:
           type: string
           nullable: true
-          description: The job's page on the Tajo career site. Null while the career site is not published.
+          description: The job's page on the Tajo career site, on the company's own domain when it has one. Null while the career site is not published.
 
     PaginationMeta:
       type: object
