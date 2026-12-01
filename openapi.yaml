@@ -330,6 +330,7 @@ info:
     {
       "id": "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10",
       "event": "talent.updated",
+      "schema_version": 1,
       "occurred_at": "2026-12-01T09:30:12+01:00",
       "data": {
         "employee_id": "f8bbe977-47df-4191-853d-5a1a8001f76c",
@@ -339,7 +340,7 @@ info:
     ```
 
     ## What a subscription receives
-    The key's rights decide, when the event is handed out, which events reach a subscription and what they contain.
+    The key's rights decide, when the event is handed out and again before every attempt, which events reach a subscription and what they contain. A retry never contains more than the first attempt; if the key lost access to the talent, the delivery ends without being sent.
     These are the same rules as for the API's reads:
     - `talent.*` and `boarding.*` only for talents the key sees (Personalakten and the talent's sub company).
     - `talent.updated` only names fields the key may see. If none of the changed fields is visible, nothing is sent.
@@ -401,8 +402,10 @@ info:
     - A delivery counts as delivered when your endpoint answers with a `2xx` status within 10 seconds. The response
       body is ignored. Answer quickly and do the work afterwards.
     - Otherwise Tajo tries again after 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours, 12 hours, 24 hours and
-      24 hours, about three days in all. After the last failed attempt the subscription is switched off
-      (`active: false`, with `disabled_at` and `disabled_reason`), and Tajo records this in the company's audit log.
+      24 hours, about three days in all. After the last failed attempt the delivery fails. If your endpoint accepted
+      no other delivery during those three days either, the subscription is switched off (`active: false`, with
+      `disabled_at` and `disabled_reason`), and Tajo records this in the company's audit log.
+    - Tajo sends one request at a time per subscription, so a slow endpoint only delays its own deliveries.
     - While a subscription is switched off, it receives no new events. Switch it back on with
       `PATCH /webhook_subscriptions/{id}` and `active: true` (or in Tajo): deliveries still waiting are sent again,
       starting over with the retry schedule. A delivery whose last attempt failed is not sent again.
@@ -2993,6 +2996,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "talent.created"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3027,6 +3031,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "talent.updated"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3062,6 +3067,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "talent.stage_changed"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3098,6 +3104,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "talent.deleted"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3132,6 +3139,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "absence.requested"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3170,6 +3178,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "absence.reported"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3208,6 +3217,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "absence.approved"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3246,6 +3256,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "absence.rejected"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3284,6 +3295,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "absence.cancelled"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3322,6 +3334,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "boarding.started"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3358,6 +3371,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "boarding.completed"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3394,6 +3408,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "qualification.expiring"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3431,6 +3446,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "qualification.expired"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
@@ -3463,6 +3479,7 @@ webhooks:
             example:
               id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
               event: "ping"
+              schema_version: 1
               occurred_at: "2026-12-01T09:30:12+01:00"
               data: {}
       responses:
@@ -5642,6 +5659,7 @@ components:
       required:
         - id
         - event
+        - schema_version
         - occurred_at
         - data
       properties:
@@ -5652,6 +5670,10 @@ components:
         event:
           type: string
           description: The event name, also sent as `Tajo-Event`
+        schema_version:
+          type: integer
+          description: The version of this payload's format, currently `1`. New keys and events are added without a new version; removing or renaming a key would need a new one.
+          example: 1
         occurred_at:
           type: string
           format: date-time
@@ -5693,6 +5715,7 @@ components:
 
     AbsenceEventData:
       type: object
+      description: A request over New Year or with half days at its edges is stored as several absences. It produces one event, with the first absence's id and the period of the whole request.
       properties:
         employee_id:
           type: string
@@ -5700,6 +5723,7 @@ components:
         absence_id:
           type: string
           format: uuid
+          description: The absence, or the first part of a request stored as several absences
         absence_type_id:
           type: [string, "null"]
           format: uuid
