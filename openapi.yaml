@@ -2772,7 +2772,7 @@ paths:
                   minItems: 1
                   items:
                     type: string
-                    enum: [talent.created, talent.updated, talent.stage_changed, talent.deleted, absence.requested, absence.reported, absence.approved, absence.rejected, absence.cancelled, boarding.started, boarding.completed, qualification.expiring, qualification.expired]
+                    enum: [talent.created, talent.updated, talent.stage_changed, talent.deleted, absence.requested, absence.reported, absence.approved, absence.rejected, absence.cancelled, absence.changed, boarding.started, boarding.completed, qualification.expiring, qualification.expired]
             example:
               url: "https://hooks.example.com/tajo"
               events: ["talent.created", "talent.stage_changed"]
@@ -3303,6 +3303,51 @@ webhooks:
                 absence_type_id: "5b1f0e2d-3c4a-4b5c-8d6e-7f8091a2b3c4"
                 starts_on: "2027-01-04"
                 ends_on: "2027-01-08"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  absence.changed:
+    post:
+      summary: absence.changed
+      description: |
+        A sick report changed absences that already exist. One event per stored absence:
+
+        - It interrupts a vacation (or other absence): the vacation gets `absence.cancelled`, and each remaining part is a new absence with `absence.changed` and the vacation's id in `replaces_absence_id`.
+        - It is shortened or cancelled and gives days back: each part with the returned days is a new absence with `absence.changed`, `replaces_absence_id` naming the interrupted vacation.
+        - It is shortened: the sick report itself gets `absence.changed` with its new `ends_on` and `replaces_absence_id` `null`.
+
+        Not every event names the absence it replaces, and events may arrive in a different order; fetch `GET /absences` for the talent when in doubt. Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AbsenceChangedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "absence.changed"
+              schema_version: 1
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                absence_id: "8a7b6c5d-4e3f-4a2b-9c1d-0e9f8a7b6c5d"
+                absence_type_id: "5b1f0e2d-3c4a-4b5c-8d6e-7f8091a2b3c4"
+                starts_on: "2027-01-06"
+                ends_on: "2027-01-08"
+                status: "approved"
+                replaces_absence_id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a"
       responses:
         '200':
           $ref: '#/components/responses/WebhookReceived'
@@ -5734,6 +5779,28 @@ components:
         ends_on:
           type: string
           format: date
+
+    AbsenceChangedData:
+      allOf:
+        - $ref: '#/components/schemas/AbsenceEventData'
+        - type: object
+          properties:
+            absence_id:
+              type: string
+              format: uuid
+              description: The stored absence this event is about
+            ends_on:
+              type: string
+              format: date
+              description: The absence's last day
+            status:
+              type: string
+              enum: [ requested, reported, approved ]
+              description: The absence's status, e.g. `approved` for the parts of an approved vacation
+            replaces_absence_id:
+              type: [string, "null"]
+              format: uuid
+              description: The absence this part replaces, e.g. the interrupted vacation. `null` when a sick report only ends earlier.
 
     BoardingEventData:
       type: object
