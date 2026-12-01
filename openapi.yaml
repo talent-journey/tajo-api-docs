@@ -597,7 +597,7 @@ paths:
 
         - `first_name` and `name` are required. Like in Tajo's form, they can only be set by a key that may edit all general fields (Stammdaten › Allgemein).
         - `sub_company_id` is required when the company has more than one sub company. The key must see all talents of that sub company, otherwise the answer is `403`.
-        - Every other field follows the rules of `PATCH /employees/{id}`. `applies_on` and `comment` are not used here.
+        - Every other field follows the rules of `PATCH /employees/{id}`. `comment` is stored with the recorded fields in the change history. `applies_on` is refused with 400: a new talent has nothing to plan.
         - The response is the new talent, as `GET /employees/{id}` returns it.
       tags:
         - Employees
@@ -2584,6 +2584,7 @@ paths:
           schema:
             type: string
             enum: [reported, requested, approved, rejected, cancelled]
+          description: Other values are answered with 400
       tags:
         - Absences
       responses:
@@ -2825,7 +2826,7 @@ paths:
       x-tajo-scope: personal_data
       summary: Update a webhook subscription
       description: |
-        Changes the address or the events. `active: true` switches a subscription back on after failed deliveries switched it off: deliveries still waiting are sent again, starting over with the retry schedule. `active: false` has no effect; delete the subscription to stop it.
+        Changes the address or the events. `active: true` switches a subscription back on after failed deliveries switched it off: deliveries still waiting are sent again, starting over with the retry schedule. `active: false` switches it off (reason "Über die API ausgeschaltet"); no events reach it until it is switched on again.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -2847,7 +2848,7 @@ paths:
                     type: string
                 active:
                   type: boolean
-                  description: "`true` switches a switched-off subscription back on"
+                  description: "`false` switches the subscription off, `true` switches it back on"
             example:
               active: true
       responses:
