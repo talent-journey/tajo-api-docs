@@ -3,7 +3,11 @@ x-tagGroups:
 - name: Core
   tags:
     - Employees
+    - Documents
     - Assets
+- name: Absences
+  tags:
+    - Absences
 - name: Skill Center
   tags:
     - Skill Center Overview
@@ -16,6 +20,7 @@ x-tagGroups:
     - Work Sites
     - Divisions
     - Units
+    - Cost Centers
 - name: Career
   tags:
     - Career Overview
@@ -25,6 +30,10 @@ x-tagGroups:
 - name: Settings
   tags:
     - Custom Attributes
+- name: Webhooks
+  tags:
+    - Webhook Subscriptions
+    - Webhook Events
 - name: AI Connections (MCP)
   tags:
     - AI Connections Overview
@@ -32,7 +41,7 @@ tags:
   - name: Skill Center Overview
     x-displayName: Overview
     description: |
-      Skill Center endpoints are read-only. Catalog endpoints return configured qualifications, skills, and instructions for the authenticated company, including items that have no employee assignment. Assignment endpoints return the current relationship between an employee and a catalog item.
+      Catalog endpoints are read-only; the catalogs are maintained in Tajo. A talent's qualifications and instructions can be recorded through the API with the edit right for Skill Center. All Skill Center endpoints need the key's right „Skill Center“, and only list talents the key sees. Catalog endpoints return configured qualifications, skills, and instructions for the authenticated company, including items that have no employee assignment. Assignment endpoints return the current relationship between an employee and a catalog item.
 
       Qualifications and instructions use a compliance `status` and may have an `expires_on` date. Skills do not have a compliance status or expiry; their `level` is a numeric proficiency measurement.
 
@@ -71,7 +80,8 @@ tags:
       ## REST API or MCP?
 
       - **REST API:** made for integrations, synchronisations and career portals. It acts as the company, through
-        an API access key an admin creates. It reads master data and creates job applications.
+        an API access key an admin creates, with the rights the admin gives that key. It reads and changes personnel
+        data, sends webhooks and creates job applications.
       - **AI connection (MCP):** made for AI assistants. It acts as one person, with exactly the permissions this
         person has in Tajo, and signs in with OAuth in the AI app, using the person's Tajo login (including
         two-factor authentication). If the company allows changes, an app can also request and cancel the person's
@@ -121,7 +131,7 @@ tags:
       - A connection always belongs to one company. People in several companies connect once per company.
 info:
   title: Tajo API
-  version: 1.3.0  # Increment this with each deployment
+  version: 1.4.0  # Increment this with each deployment
   x-logo:
     url: "logo.png"
 
@@ -168,32 +178,82 @@ info:
     }
     ```
 
+    # 🔄 Fetching changes only
+    Every paginated list endpoint (except the webhook subscriptions and their deliveries) takes **updated_since**, an ISO 8601 time (e.g. `2026-11-30T08:00:00Z`), and then only
+    returns records changed at or after that time. Use it to keep another system in sync without fetching
+    everything again. A value that isn't an ISO 8601 time is answered with `400 Bad Request`.
+
+    ```
+      GET api/v1/employees?updated_since=2026-11-30T08:00:00Z
+    ```
+
+    Deleted records don't appear in lists. To learn about deletions and other events as they happen, use webhooks.
+
     # 🔒 Authentication
-    Tajo uses API Access Keys to authenticate requests to the API.  
+    Tajo uses API Access Keys to authenticate requests to the API.
 
     ## Creating an API Access Key
-    Access keys can be created (and revoked) through the Tajo Admin UI.
+    Access keys can be created (and revoked) through the Tajo Admin UI under
+    **Einstellungen › Zugriffsrechte › API Access Keys**.
     If you do not have the rights to do that on your own, please ask your Tajo admin
     to create an access key for you.
 
     Each access key is associated with one company and can access that company's API data until revoked.
 
-    ## Access areas
-    Each access key only reaches the areas the admin gave it. Every endpoint belongs to one area
-    (`x-tajo-access-area` on each operation):
+    ## Access rights
+    When creating a key, the admin chooses what it is for: the **career site**, **personal data**, or both.
 
-    | Area | In Tajo | Endpoints |
+    - **Career site** (`career`): job postings, application fields and creating job applications. Made for
+      agencies that build a career site or website. Such a key never sees personal data.
+    - **Personal data:** the key gets rights of its own. An admin sets them on the key in Tajo under
+      **Einstellungen › Zugriffsrechte › API Access Keys › Rechte für Personaldaten**, with the same checkboxes
+      as the rights of a team of people. A new key with personal data starts without any rights.
+
+    Every endpoint answers exactly as Tajo would answer a person with these rights: which talents (per sub
+    company), which fields of the personnel file, which document folders, skills, assets, absences, and whether it
+    may maintain the organization. A key never has more rights than these; it has no reports of its own and no
+    owner or HR role.
+
+    | Right on the key (in Tajo) | `x-tajo-scope` | What it opens |
     |---|---|---|
-    | `career` | Karriereseite | Job postings, application fields, creating job applications |
-    | `talents` | Talente | Employees with their qualifications, skills and instructions, the Skill Center catalogs, custom attributes |
-    | `organization` | Organisation | Sub companies, work sites, divisions, units |
-    | `assets` | Arbeitsmittel | Assets |
+    | – (career site) | `career` | `/career/*` |
+    | Any personal data, even without a checkbox ticked | `personal_data` | Sub companies, work sites, divisions, units and cost centers (read), webhooks |
+    | Talente › Personalakten, with the sub companies whose talents the key sees | `personal_data:section_profiles` | Employees, custom attributes, document folders and documents. The fields under Stammdaten decide which fields the key sees (Sehen) and may change (Bearbeiten) |
+    | Personalakten › Dokumente, per company-wide folder and for the talent's own folders (Individuelle Gruppen) | – | Which folders documents are listed from and uploaded to |
+    | Personalakten › Skill Center | `personal_data:profile_skills` | Skills, qualifications and instructions; Bearbeiten (`:edit`) to record qualifications and instructions |
+    | Personalakten › Kostenstellen | `personal_data:profile_cost_centers` | A talent's cost centers; Bearbeiten (`:edit`) to change them |
+    | Arbeitsmittel › Alle Arbeitsmittel, with sub companies | `personal_data:section_employee_assets` | Assets. Who holds an asset is only shown for talents of the chosen sub companies |
+    | Organisation › Teams und Zuordnungen pflegen | `personal_data:section_hr_units` | Creating and changing units, adding talents to units and removing them |
+    | Organisation › Kostenstellen pflegen | `personal_data:section_company:admin` | Creating and changing cost centers |
+    | Abwesenheiten › Abwesenheiten und Urlaubskonten, with sub companies | `personal_data:section_absences` | Absence types, absences and absence balances. With „Sensible Arten mit Namen sehen“, sickness and other sensitive absence types are shown by name |
 
-    A web agency connecting a career site or website only needs `career`; such a key can't read any employee data.
-    Calling an endpoint outside the key's areas is answered with `403 Forbidden`, naming the missing area. Ask the
-    company's Tajo admin to change the key's access in **Einstellungen › Zugriffsrechte › API Access Keys**.
+    Each operation names the right it needs in `x-tajo-scope`: `career`, `personal_data`, or `personal_data:<area>`
+    for the view right of an area. A suffix `:edit` or `:admin` means the endpoint needs that right instead of the
+    view right. Finer rules (fields, folders, sub companies) are described at each endpoint.
 
-    Keys created before access areas existed (November 2026) have all four areas.
+    **Talents:** a key reaches the talents of the sub companies for which the admin chose „Alle Talente“. Other
+    talents answer `404 Not Found`, as if they didn't exist.
+
+    **Fields:** talent responses leave out every field the key may not see. `id`, `first_name`, `name`,
+    `job_title`, `created_at` and `updated_at` are always included. Filtering by a field the key may not see is
+    answered with `400 Bad Request`, and looking a talent up by its employee number only works if the key may see
+    `employee_number`. The same applies to the talents listed by the Skill Center endpoints.
+
+    **403 Forbidden** is the answer when
+    - the endpoint needs the career site or personal data and the key doesn't have it,
+    - the key lacks the right named in `x-tajo-scope` (e.g. a key without „Abwesenheiten“ calling `/absences`),
+    - a write needs an edit right the key doesn't have; for talents, the message lists the fields the key may
+      not change and nothing is saved,
+    - a talent should be created in or moved to a sub company whose talents the key doesn't see completely,
+    - or the company's Tajo account is suspended.
+
+    The message says what is missing. Ask the company's Tajo admin to change the key's rights.
+
+    **Older keys** had the access areas `talents`, `organization` and `assets`. These areas
+    are gone. Each such key was given rights of its own that allow exactly what its areas could read: `talents`
+    the personnel files with all fields and the Skill Center for all sub companies, `assets` all assets with their
+    holders, and `organization` the organization data that every key with personal data reads. Nothing broke and
+    no key got more access.
 
     ## Usage
     In order to authenticate your request, you need to send the access key as a
@@ -205,6 +265,15 @@ info:
     ```
 
     A missing, unknown or revoked access key is answered with `401 Unauthorized`.
+
+    # ✏️ Writing
+    Changes through the API go the same way as changes in Tajo: the same rules, validations, change history and
+    notifications. `POST` creates, `PATCH` changes only the fields sent, `PUT` replaces a whole list (a talent's cost
+    centers), `DELETE` exists only where Tajo lets you remove something.
+
+    Send JSON with the header `Content-Type: application/json` (document uploads use `multipart/form-data`). The
+    body is the record itself, not wrapped in an object, e.g. `{ "city": "Köln" }`. Changes to talents appear in
+    their change history and in the payroll change report as „API: <name of the key>“.
 
     # ⚠️ Errors and limits
     Errors use the HTTP status code and a JSON body with an `errors` object:
@@ -219,14 +288,128 @@ info:
     }
     ```
 
-    - **400 Bad Request**: the request body could not be read, e.g. malformed JSON.
+    - **400 Bad Request**: the request body could not be read (e.g. malformed JSON), or a parameter is invalid,
+      e.g. `updated_since` is no ISO 8601 time or a filter uses a field the key may not see. `details` says which.
     - **401 Unauthorized**: the access key is missing, unknown or revoked.
-    - **403 Forbidden**: the access key has no access to this endpoint's area (see Access areas), or the company's Tajo account is suspended.
+    - **403 Forbidden**: the access key lacks the right for this endpoint or change (see Access rights), or the company's Tajo account is suspended.
     - **404 Not Found**: the requested record doesn't exist or isn't visible to the access key.
+    - **422 Unprocessable Entity**: the data can't be saved. `fields` holds the messages per field, so you can
+      show each at the right place; `details` joins them in one sentence. The messages are in German.
     - **429 Too Many Requests**: more than 100 requests per minute and endpoint with one access key, or more than 300 per minute and endpoint from one IP address. The `Retry-After` header says how many seconds to wait.
     - **500 Internal Server Error**: something went wrong on our side. Please contact us.
 
+    **Example of a 422:**
+    ```
+    {
+      "errors": {
+        "status": "422",
+        "title": "Unprocessable Entity",
+        "details": "work_site_id gehört nicht zur Gesellschaft des Talents, stage ist kein erlaubter Wert (hiree, rookie, employee, leaver, alumni)",
+        "fields": {
+          "work_site_id": ["gehört nicht zur Gesellschaft des Talents"],
+          "stage": ["ist kein erlaubter Wert (hiree, rookie, employee, leaver, alumni)"]
+        }
+      }
+    }
+    ```
+
     Creating a job application answers validation errors with `422` and a format of its own, see the endpoint.
+
+    # 🔔 Webhooks
+    Webhooks tell another system right away when something happens in Tajo, e.g. a talent is created, leaves or
+    reports sick. Tajo sends a signed `POST` request to an HTTPS address of yours. Webhooks belong to an access key
+    with personal data; a key has at most 10. Create them with `POST /webhook_subscriptions` or in Tajo on the key
+    (menu „Webhooks“). `GET /webhook_events` lists the events, and the section **Webhooks** of this reference
+    describes each payload.
+
+    ## Payload
+    A payload carries ids and the names of changed fields, never the data itself. Fetch the details through the
+    API with the same key, so a webhook never tells more than the key may read.
+
+    ```
+    {
+      "id": "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10",
+      "event": "talent.updated",
+      "occurred_at": "2026-12-01T09:30:12+01:00",
+      "data": {
+        "employee_id": "f8bbe977-47df-4191-853d-5a1a8001f76c",
+        "fields": ["city", "zip_code", "custom_66b45c"]
+      }
+    }
+    ```
+
+    ## What a subscription receives
+    The key's rights decide, when the event is handed out, which events reach a subscription and what they contain.
+    These are the same rules as for the API's reads:
+    - `talent.*` and `boarding.*` only for talents the key sees (Personalakten and the talent's sub company).
+    - `talent.updated` only names fields the key may see. If none of the changed fields is visible, nothing is sent.
+    - `talent.stage_changed` only if the key may see `stage`.
+    - `absence.*` only with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for
+      sickness and other sensitive types unless the key may see them by name.
+    - `qualification.*` only for talents the key sees and with the right „Skill Center“.
+
+    A new subscription only receives events that happen after it was created. Changes Tajo makes in bulk outside the usual ways of saving may not
+    produce events; use `updated_since` to reconcile from time to time.
+
+    ## Headers and signature
+    Each request has these headers:
+    - `Tajo-Event`: the event name, e.g. `talent.updated` (`ping` for a test).
+    - `Tajo-Delivery`: the id of this delivery. It stays the same when the delivery is retried.
+    - `Tajo-Signature`: `t=<unix time>,v1=<signature>`. The signature is the hex HMAC-SHA256 of `<t>.<body>`
+      (the time, a dot and the raw request body), keyed with the subscription's secret.
+
+    The secret starts with `whsec_` and is only returned once, in the response that creates the subscription
+    (admins can also see it in Tajo on the key). Compute the signature over the raw body as received, compare it in
+    constant time, and reject requests whose time is too far off (e.g. more than five minutes) to block replays.
+
+    **Ruby:**
+    ```ruby
+    require "openssl"
+    require "rack/utils"
+
+    def valid_tajo_signature?(header, raw_body, secret, tolerance: 300)
+      parts = header.split(",").to_h { |part| part.split("=", 2) }
+      return false unless parts["t"] && parts["v1"]
+      return false if (Time.now.to_i - parts["t"].to_i).abs > tolerance
+
+      expected = OpenSSL::HMAC.hexdigest("SHA256", secret, "#{parts["t"]}.#{raw_body}")
+      Rack::Utils.secure_compare(expected, parts["v1"])
+    end
+
+    # Rails: valid_tajo_signature?(request.headers["Tajo-Signature"], request.raw_post, ENV["TAJO_WEBHOOK_SECRET"])
+    ```
+
+    **Node.js:**
+    ```js
+    const crypto = require("crypto");
+
+    function validTajoSignature(header, rawBody, secret, toleranceSeconds = 300) {
+      const parts = Object.fromEntries(header.split(",").map((part) => part.split("=", 2)));
+      if (!parts.t || !parts.v1) return false;
+      if (Math.abs(Date.now() / 1000 - Number(parts.t)) > toleranceSeconds) return false;
+
+      const expected = crypto.createHmac("sha256", secret).update(`${parts.t}.${rawBody}`).digest("hex");
+      return expected.length === parts.v1.length &&
+        crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(parts.v1));
+    }
+
+    // Express: app.post("/tajo", express.raw({ type: "application/json" }), (req, res) => { ... req.body.toString() ... })
+    ```
+
+    ## Delivery and retries
+    - Tajo only sends to `https://` addresses that resolve to public IP addresses, and doesn't follow redirects.
+    - A delivery counts as delivered when your endpoint answers with a `2xx` status within 10 seconds. The response
+      body is ignored. Answer quickly and do the work afterwards.
+    - Otherwise Tajo tries again after 1 minute, 5 minutes, 30 minutes, 2 hours, 6 hours, 12 hours, 24 hours and
+      24 hours, about three days in all. After the last failed attempt the subscription is switched off
+      (`active: false`, with `disabled_at` and `disabled_reason`), and Tajo records this in the company's audit log.
+    - While a subscription is switched off, it receives no new events. Switch it back on with
+      `PATCH /webhook_subscriptions/{id}` and `active: true` (or in Tajo): deliveries still waiting are sent again,
+      starting over with the retry schedule. A delivery whose last attempt failed is not sent again.
+    - `GET /webhook_subscriptions/{id}/deliveries` shows the delivery log of the last 30 days.
+    - Deliveries may arrive more than once and in a different order than the events happened. Use the payload's
+      `id` (the event's id) to recognise duplicates, and `occurred_at` for the order.
+    - `POST /webhook_subscriptions/{id}/test` sends a `ping` to check your address and signature check.
 
 servers:
   - url: https://tajo.pro/api/v1
@@ -235,9 +418,13 @@ security:
 paths:
   /custom_attributes:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:section_profiles
       summary: List all custom attributes
-      description: Custom attributes are additional attributes for employees that are specific to a certain company. They are always identified through their `key` value.
+      description: Custom attributes are additional attributes for employees that are specific to a certain company. They are always identified through their `key` value. Only attributes the key may see on a talent are listed.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Custom Attributes
       responses:
@@ -246,24 +433,40 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CustomAttribute'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CustomAttribute'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
               example:
-                - id: "700695b7-28e7-4f52-92f3-25dabbd58e1b"
-                  key: "custom_deb679"
-                  name: "SpeditCard"
-                  kind: "currency"
-                  selectable: false
-                - id: "0f518067-46f7-41d2-9205-64022e720ca0"
-                  key: "custom_d33bd6"
-                  name: "Accepted Privacy Agreement"
-                  kind: "boolean"
-                  selectable: false
+                data:
+                  - id: "700695b7-28e7-4f52-92f3-25dabbd58e1b"
+                    key: "custom_deb679"
+                    name: "SpeditCard"
+                    kind: "currency"
+                    selectable: false
+                  - id: "0f518067-46f7-41d2-9205-64022e720ca0"
+                    key: "custom_d33bd6"
+                    name: "Accepted Privacy Agreement"
+                    kind: "boolean"
+                    selectable: false
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 2
+                  total_pages: 1
+                  has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
 
   /custom_attributes/{id}:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:section_profiles
       summary: Retrieve a custom attribute
-      description: Retrieve a custom attribute by its unique ID or key.
+      description: Retrieve a custom attribute by its unique ID or key. Attributes the key may not see answer `404`.
       parameters:
         - name: id
           in: path
@@ -285,31 +488,82 @@ paths:
 
   /employees:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:section_profiles
       summary: List all employees
-      description: Retrieve a list of all employees
-      tags:
-        - Employees
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Employee"
-              example:
-                $ref: '#/components/examples/Employee'
+      description: |
+        Returns the talents the key sees (the sub companies for which its rights say „Alle Talente“), ordered by first name.
+        Fields the key may not see are left out of each record, see Access rights.
 
-  /employees/{id}:
-    get:
-      x-tajo-access-area: talents
-      summary: Retrieve an employee
-      description: Retrieve a user by their unique ID or employee number.
+        Filters match exactly, e.g. `?stage=employee&city=Berlin`. Filtering by a field the key may not see is answered with `400 Bad Request`.
       parameters:
-        - name: id
-          in: path
-          required: true
-          description: The unique identifier or the employee number of the user 
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
+        - name: stage
+          in: query
+          schema:
+            type: string
+            enum: [hiree, rookie, employee, leaver, alumni]
+        - name: sex
+          in: query
+          schema:
+            type: string
+        - name: salutation
+          in: query
+          schema:
+            type: string
+        - name: academic_title
+          in: query
+          schema:
+            type: string
+        - name: preferred_name
+          in: query
+          schema:
+            type: string
+        - name: job_title
+          in: query
+          schema:
+            type: string
+        - name: marital_status
+          in: query
+          schema:
+            type: string
+        - name: nationality
+          in: query
+          schema:
+            type: string
+        - name: starts_on
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: leaves_on
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: probation_period
+          in: query
+          schema:
+            type: integer
+        - name: notice_period
+          in: query
+          schema:
+            type: integer
+        - name: weekly_hours
+          in: query
+          schema:
+            type: number
+        - name: vacation_days
+          in: query
+          schema:
+            type: integer
+        - name: city
+          in: query
+          schema:
+            type: string
+        - name: country
+          in: query
           schema:
             type: string
       tags:
@@ -320,16 +574,487 @@ paths:
           content:
             application/json:
               schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Employee'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              examples:
+                list:
+                  $ref: '#/components/examples/EmployeeList'
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          $ref: '#/components/responses/403'
+    post:
+      x-tajo-scope: personal_data:section_profiles
+      summary: Create an employee
+      description: |
+        Creates a talent like „Talent hinzufügen“ in Tajo (without an invitation) and then fills in the other fields sent, recorded in the talent's change history. All of it is saved together or not at all.
+
+        - `first_name` and `name` are required. Like in Tajo's form, they can only be set by a key that may edit all general fields (Stammdaten › Allgemein).
+        - `sub_company_id` is required when the company has more than one sub company. The key must see all talents of that sub company, otherwise the answer is `403`.
+        - Every other field follows the rules of `PATCH /employees/{id}`. `applies_on` and `comment` are not used here.
+        - The response is the new talent, as `GET /employees/{id}` returns it.
+      tags:
+        - Employees
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmployeeInput'
+            example:
+              first_name: "Emmy"
+              name: "Agostini"
+              job_title: "Marketing Specialist"
+              email: "emmy.agostini@example.com"
+              employee_number: "015"
+              sub_company_id: "ab123456-7890-1234-5678-9abcdef01234"
+              work_site_id: "cd567890-1234-5678-9abc-def012345678"
+              supervisor_id: "9c4d5145-7622-4384-8903-fae83500d736"
+              starts_on: "2027-01-01"
+              weekly_hours: 40
+              custom_attributes:
+                custom_66b45c: "emmy@example.com"
+      responses:
+        '201':
+          description: The talent was created
+          content:
+            application/json:
+              schema:
                 $ref: '#/components/schemas/Employee'
+              examples:
+                employee:
+                  $ref: '#/components/examples/Employee'
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          $ref: '#/components/responses/403EmployeeFields'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /employees/{id}:
+    get:
+      x-tajo-scope: personal_data:section_profiles
+      summary: Retrieve an employee
+      description: Retrieve a talent by their unique ID, or by employee number if the key may see `employee_number`. Fields the key may not see are left out. Talents outside the key's rights answer `404`.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      tags:
+        - Employees
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+              examples:
+                employee:
+                  $ref: '#/components/examples/Employee'
+        '404':
+          $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:section_profiles
+      summary: Update an employee
+      description: |
+        Changes the fields sent and leaves all others as they are, like the profile form in Tajo: with the same validations, change history (shown as „API: <name of the key>“), payroll change report and notifications. The body is flat: the talent's fields, plus `applies_on` and `comment`.
+
+        **Rights:** the key needs the edit right (Bearbeiten) for every field it sends. If it lacks one, the answer is `403` listing those fields, and nothing is changed. `first_name`, `name` and `job_title` can only be changed by a key that may edit all general fields.
+
+        **Values:**
+        - Dates as `YYYY-MM-DD` (ISO 8601). `null` or `""` clears a field.
+        - `stage` and `notice_period_unit` only take their listed values.
+        - `custom_attributes` is an object of field keys and values (see `GET /custom_attributes`). Only the keys sent are changed.
+        - `supervisor_id` and `buddy_id` are employee ids, as in the responses, of talents the key sees. `sub_company_id`, `work_site_id` and `division_id` are the ids of those records.
+        - `sub_company_id` must be a sub company whose talents the key sees completely, and can't be cleared. `work_site_id` must belong to the talent's sub company (the new one, if it is changed in the same request).
+        - Teams and cost centers have endpoints of their own (`/employees/{id}/units`, `/employees/{id}/cost_centers`).
+        - Unknown fields, unknown or invisible references and invalid values answer `422` with the messages in `fields`.
+
+        **Planned changes:** with `applies_on` in the future, the change is planned like „Änderung planen“ in Tajo. The talent stays as it is until that day, and the answer is `202 Accepted` with the planned changes. Without `applies_on`, or with today or a past date, the change is saved right away. `comment` is shown to HR and payroll with the change.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      tags:
+        - Employees
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/EmployeeInput'
+                - type: object
+                  properties:
+                    applies_on:
+                      type: string
+                      format: date
+                      description: The day the change takes effect. A future date plans the change; an invalid date answers `400`.
+                      example: "2027-01-01"
+                    comment:
+                      type: string
+                      description: A note for HR and payroll, shown with the change
+                      example: "Wechsel auf Teilzeit laut Vertragsänderung vom 15.11."
+            examples:
+              now:
+                summary: Change right away
+                value:
+                  city: "Köln"
+                  zip_code: "50667"
+                  street: "Domkloster 4"
+              planned:
+                summary: Plan a change
+                value:
+                  weekly_hours: 30
+                  applies_on: "2027-01-01"
+                  comment: "Wechsel auf Teilzeit laut Vertragsänderung vom 15.11."
+              leaving:
+                summary: Record the end of employment
+                value:
+                  leaves_on: "2027-03-31"
+                  last_day_on: "2027-03-31"
+                  exit_reason: "Eigene Kündigung"
+      responses:
+        '200':
+          description: The change was saved. The body is the talent, as `GET /employees/{id}` returns it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Employee'
+              examples:
+                employee:
+                  $ref: '#/components/examples/Employee'
+        '202':
+          description: The change was planned for `applies_on`. The talent stays unchanged until then.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledEmployeeChange'
               example:
-                $ref: '#/components/examples/Employee'
-  
+                scheduled: true
+                applies_on: "2027-01-01"
+                changes:
+                  - field: "weekly_hours"
+                    value: "30.0"
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          $ref: '#/components/responses/403EmployeeFields'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /employees/{id}/cost_centers:
+    get:
+      x-tajo-scope: personal_data:profile_cost_centers
+      summary: List an employee's cost centers
+      description: Returns the talent's cost center assignments, current and past, newest `valid_from` first, like the tab Kostenstellen of the profile. `active` marks the current split. Not paginated.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      tags:
+        - Cost Centers
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EmployeeCostCenter'
+              examples:
+                list:
+                  $ref: '#/components/examples/EmployeeCostCenterList'
+        '404':
+          $ref: '#/components/responses/404'
+    put:
+      x-tajo-scope: personal_data:profile_cost_centers:edit
+      summary: Replace an employee's cost centers
+      description: |
+        Replaces the talent's current cost center split as a whole, as on the profile in Tajo. The current assignments end the day before the earliest `valid_from` sent (or are removed if they start on or after it).
+
+        - The percentages must add up to exactly 100, and exactly one assignment must be `primary`.
+        - Every cost center must belong to the talent's sub company.
+        - `valid_from` defaults to today. An empty `assignments` list ends the current split.
+
+        The response is the talent's assignments as `GET` returns them. Rule violations answer `422` with the messages in `fields.assignments`.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      tags:
+        - Cost Centers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - assignments
+              properties:
+                assignments:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                      - cost_center_id
+                      - allocation_percentage
+                    properties:
+                      cost_center_id:
+                        type: string
+                        format: uuid
+                      allocation_percentage:
+                        type: number
+                        description: Share in percent, more than 0 and at most 100
+                      primary:
+                        type: boolean
+                        default: false
+                      valid_from:
+                        type: string
+                        format: date
+                        description: Defaults to today
+                      valid_until:
+                        type: [string, "null"]
+                        format: date
+            example:
+              assignments:
+                - cost_center_id: "0d3a7c1e-2b4f-4e6a-8c9d-1f2e3a4b5c6d"
+                  allocation_percentage: 70
+                  primary: true
+                  valid_from: "2027-01-01"
+                - cost_center_id: "5e6f7a8b-9c0d-4e1f-a2b3-c4d5e6f7a8b9"
+                  allocation_percentage: 30
+                  valid_from: "2027-01-01"
+      responses:
+        '200':
+          description: The new split was saved
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EmployeeCostCenter'
+              examples:
+                list:
+                  $ref: '#/components/examples/EmployeeCostCenterList'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          description: The split breaks a rule. Nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                errors:
+                  status: "422"
+                  title: "Unprocessable Entity"
+                  details: "assignments Die Verteilung muss genau 100% ergeben."
+                  fields:
+                    assignments:
+                      - "Die Verteilung muss genau 100% ergeben."
+
+  /employees/{id}/units:
+    post:
+      x-tajo-scope: personal_data:section_hr_units
+      summary: Add an employee to a unit
+      description: Adds the talent to a unit (team) of the talent's sub company, like „Team zuordnen“ on the profile. The talent joins as `member`. As in Tajo, a talent without a primary unit gets this one as primary unit, which also sets their supervisor, and the unit's default cost center is assigned if the talent has no current cost center.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      tags:
+        - Units
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - unit_id
+              properties:
+                unit_id:
+                  type: string
+                  format: uuid
+            example:
+              unit_id: "ef901234-5678-9abc-def0-123456789012"
+      responses:
+        '201':
+          description: The talent was added to the unit
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  unit_id:
+                    type: string
+                    format: uuid
+                  role:
+                    type: string
+                    enum: [lead, deputy, member]
+                    description: The talent's role in the unit
+                  primary:
+                    type: boolean
+                    description: Whether this is the talent's primary unit
+              example:
+                unit_id: "ef901234-5678-9abc-def0-123456789012"
+                role: "member"
+                primary: true
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /employees/{id}/units/{unit_id}:
+    delete:
+      x-tajo-scope: personal_data:section_hr_units
+      summary: Remove an employee from a unit
+      description: Removes the talent from the unit. A talent who isn't a member answers `404`.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+        - name: unit_id
+          in: path
+          required: true
+          description: The unit's id
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - Units
+      responses:
+        '204':
+          description: The talent was removed from the unit
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+
+  /employees/{id}/documents:
+    get:
+      x-tajo-scope: personal_data:section_profiles
+      summary: List an employee's documents
+      description: Returns the current version of each document in the talent's personnel file, newest first, from the folders the key may see (Personalakten › Dokumente). Only metadata; download the file through `file_url`.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
+      tags:
+        - Documents
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Document'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              examples:
+                list:
+                  $ref: '#/components/examples/DocumentList'
+        '400':
+          $ref: '#/components/responses/400'
+        '404':
+          $ref: '#/components/responses/404'
+    post:
+      x-tajo-scope: personal_data:section_profiles
+      summary: Upload a document to an employee's personnel file
+      description: |
+        Puts a file into a folder of the talent's personnel file, like an upload by HR on the documents tab, with the same notifications. Send `multipart/form-data` with `file` and `document_group_id`: a company-wide folder from `GET /document_groups` or one of the talent's own folders.
+
+        The key needs the edit right (Bearbeiten) for that folder, otherwise the answer is `403`. Documents can't be deleted through the API; deleting stays in Tajo with its trash and retention rules.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      tags:
+        - Documents
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - document_group_id
+              properties:
+                file:
+                  type: string
+                  format: binary
+                document_group_id:
+                  type: string
+                  format: uuid
+                  description: The folder
+      responses:
+        '201':
+          description: The document was added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Document'
+              examples:
+                document:
+                  $ref: '#/components/examples/Document'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          description: The file is missing, the folder isn't one of this talent's personnel file, or the file can't be saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                errors:
+                  status: "422"
+                  title: "Unprocessable Entity"
+                  details: "file fehlt"
+                  fields:
+                    file:
+                      - "fehlt"
+
+  /employees/{id}/documents/{document_id}/file:
+    get:
+      x-tajo-scope: personal_data:section_profiles
+      summary: Download a document
+      description: Checks the key's rights for the document's folder and redirects to a download link that works for 5 minutes. Request the file through this endpoint each time instead of storing the link.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - Documents
+      responses:
+        '302':
+          description: Redirect to the file
+          headers:
+            Location:
+              description: A download link, valid for 5 minutes
+              schema:
+                type: string
+                format: uri
         '404':
           $ref: '#/components/responses/404'
 
   /employees/{id}/qualifications:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:profile_skills
       summary: List all qualifications for an employee
       description: Returns the employee's qualification assignments, ordered by qualification name. Each record includes the current derived level, compliance status, expiry date, assignment timestamps, and the assigned qualification. The employee ID may be a UUID or employee number.
       parameters:
@@ -341,6 +1066,7 @@ paths:
             type: string
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Qualifications
       responses:
@@ -385,17 +1111,130 @@ paths:
                   total_count: 2
                   total_pages: 1
                   has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
         '404':
           $ref: '#/components/responses/404'
 
+    post:
+      x-tajo-scope: personal_data:profile_skills:edit
+      summary: Assign a qualification to an employee
+      description: |
+        Assigns a qualification of the company's catalog to the talent with its first proof, like „Qualifikation hinzufügen“ on the profile. A qualification the talent had before and that was archived comes back. A qualification the talent already has answers `422`; record a renewal with `POST /employees/{id}/qualifications/{qualification_id}/trainings` instead.
+
+        Needs the edit right (Bearbeiten) for Skill Center. The response is the assignment as `GET /employees/{id}/qualifications` lists it.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      tags:
+        - Qualifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - qualification_id
+              properties:
+                qualification_id:
+                  type: string
+                  format: uuid
+                  description: A qualification from `GET /qualifications`
+                level:
+                  type: integer
+                  description: The level reached
+                issued_on:
+                  type: string
+                  format: date
+                  description: When the proof was issued
+                expires_on:
+                  type: string
+                  format: date
+                  description: When the proof expires
+            example:
+              qualification_id: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
+              level: 1
+              issued_on: "2026-11-20"
+              expires_on: "2028-11-20"
+      responses:
+        '201':
+          description: The qualification was assigned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeQualification'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /employees/{id}/qualifications/{qualification_id}/trainings:
+    post:
+      x-tajo-scope: personal_data:profile_skills:edit
+      summary: Add a proof to an employee's qualification
+      description: |
+        Records a further proof of a qualification the talent has, e.g. a renewed certificate, as on the profile. `qualification_id` is the id of the talent's assignment (`id` in `GET /employees/{id}/qualifications`), not the catalog id. Level, status and expiry of the assignment are derived from its proofs as in Tajo.
+
+        Needs the edit right (Bearbeiten) for Skill Center. The response is the updated assignment.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+        - name: qualification_id
+          in: path
+          required: true
+          description: The id of the employee's qualification assignment
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - Qualifications
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                trained_level:
+                  type: integer
+                  description: The level this proof stands for
+                issued_on:
+                  type: string
+                  format: date
+                expires_on:
+                  type: string
+                  format: date
+                internal_note:
+                  type: string
+                  description: A note for HR, not shown to the talent
+            example:
+              trained_level: 2
+              issued_on: "2026-11-28"
+              expires_on: "2028-11-28"
+      responses:
+        '201':
+          description: The proof was added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeQualification'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
   /qualifications:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:profile_skills
       summary: List all qualifications
       description: Returns all configured qualifications for the authenticated company, including qualifications with no employee assignments, ordered by name. This is a catalog endpoint; it does not include employee-specific level, status, or expiry data.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Qualifications
       responses:
@@ -412,10 +1251,12 @@ paths:
                       $ref: '#/components/schemas/Qualification'
                   meta:
                     $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/400'
 
   /qualifications/{id}/employees:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:profile_skills
       summary: List all employees with a specific qualification
       description: Returns employees assigned to the specified qualification, ordered by surname and first name. `data[].id` is the employee ID. Level, status, expiry date, and timestamps describe that employee's qualification assignment.
       parameters:
@@ -427,6 +1268,7 @@ paths:
             type: string
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Qualifications
       responses:
@@ -471,12 +1313,14 @@ paths:
                   total_count: 2
                   total_pages: 1
                   has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
         '404':
           $ref: '#/components/responses/404'
 
   /employees/{id}/skills:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:profile_skills
       summary: List all skills for an employee
       description: Returns the employee's skill assignments, ordered by skill name. Each record includes the employee-skill assignment ID, numeric proficiency level, timestamps, and the assigned skill. The employee ID may be a UUID or employee number.
       parameters:
@@ -488,6 +1332,7 @@ paths:
             type: string
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Skills
       responses:
@@ -526,17 +1371,20 @@ paths:
                   total_count: 2
                   total_pages: 1
                   has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
         '404':
           $ref: '#/components/responses/404'
 
   /skills:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:profile_skills
       summary: List all skills
       description: Returns all configured skills for the authenticated company, including skills with no employee assignments, ordered by name. This is a catalog endpoint; it does not include employee proficiency levels.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Skills
       responses:
@@ -553,10 +1401,12 @@ paths:
                       $ref: '#/components/schemas/Skill'
                   meta:
                     $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/400'
 
   /skills/{id}/employees:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:profile_skills
       summary: List all employees with a specific skill
       description: Returns employee-skill assignments for the specified skill, ordered by employee surname and first name. `data[].id` is the employee-skill assignment ID; use `data[].employee.id` as the employee ID. `level` is the employee's numeric proficiency level.
       parameters:
@@ -568,6 +1418,7 @@ paths:
             type: string
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Skills
       responses:
@@ -612,12 +1463,14 @@ paths:
                   total_count: 2
                   total_pages: 1
                   has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
         '404':
           $ref: '#/components/responses/404'
 
   /employees/{id}/instructions:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:profile_skills
       summary: List all instructions for an employee
       description: Returns the employee's instruction assignments, ordered by instruction name. Each record includes the current compliance status, expiry date, assignment timestamps, and the assigned instruction. The employee ID may be a UUID or employee number.
       parameters:
@@ -629,6 +1482,7 @@ paths:
             type: string
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Instructions
       responses:
@@ -673,17 +1527,119 @@ paths:
                   total_count: 2
                   total_pages: 1
                   has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
         '404':
           $ref: '#/components/responses/404'
 
+    post:
+      x-tajo-scope: personal_data:profile_skills:edit
+      summary: Assign an instruction to an employee
+      description: |
+        Assigns an instruction of the company's catalog to the talent, as on the profile. An instruction the talent had before and that was archived comes back with its recorded trainings. An instruction the talent already has answers `422`.
+
+        Needs the edit right (Bearbeiten) for Skill Center. The response is the assignment as `GET /employees/{id}/instructions` lists it.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      tags:
+        - Instructions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - instruction_id
+              properties:
+                instruction_id:
+                  type: string
+                  format: uuid
+                  description: An instruction from `GET /instructions`
+            example:
+              instruction_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+      responses:
+        '201':
+          description: The instruction was assigned
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeInstruction'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /employees/{id}/instructions/{instruction_id}/trainings:
+    post:
+      x-tajo-scope: personal_data:profile_skills:edit
+      summary: Record a completed instruction training
+      description: |
+        Records that the talent completed the instruction, like „manuell bestätigen“ on the profile, without a confirming person; the company's audit log names the key. `instruction_id` is the id of the talent's assignment (`id` in `GET /employees/{id}/instructions`), not the catalog id. Archived assignments answer `404`.
+
+        Needs the edit right (Bearbeiten) for Skill Center. The response is the updated assignment.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+        - name: instruction_id
+          in: path
+          required: true
+          description: The id of the employee's instruction assignment
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - Instructions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirmed_on:
+                  type: string
+                  format: date
+                  description: The day of the training, defaults to today. An invalid date answers `400`.
+                expires_on:
+                  type: string
+                  format: date
+                instruction_revision_id:
+                  type: string
+                  format: uuid
+                  description: The revision of the instruction that was trained. Defaults to the current revision.
+                internal_note:
+                  type: string
+                  description: A note for HR, not shown to the talent
+            example:
+              confirmed_on: "2026-11-28"
+              expires_on: "2027-11-28"
+      responses:
+        '201':
+          description: The training was recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeInstruction'
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
   /instructions:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:profile_skills
       summary: List all instructions
       description: Returns all configured instructions for the authenticated company, including instructions with no employee assignments, ordered by name. This is a catalog endpoint; it does not include employee-specific status or expiry data.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Instructions
       responses:
@@ -700,10 +1656,12 @@ paths:
                       $ref: '#/components/schemas/Instruction'
                   meta:
                     $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/400'
 
   /instructions/{id}/employees:
     get:
-      x-tajo-access-area: talents
+      x-tajo-scope: personal_data:profile_skills
       summary: List all employees with a specific instruction
       description: Returns employees assigned to the specified instruction, ordered by surname and first name. `data[].id` is the employee ID. Status, expiry date, and timestamps describe that employee's instruction assignment.
       parameters:
@@ -715,6 +1673,7 @@ paths:
             type: string
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Instructions
       responses:
@@ -757,12 +1716,14 @@ paths:
                   total_count: 2
                   total_pages: 1
                   has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
         '404':
           $ref: '#/components/responses/404'
 
   /career/job_applications:
     post:
-      x-tajo-access-area: career
+      x-tajo-scope: career
       summary: Create a job application
       description: |
         This endpoint allows you to submit a new job application for a specific job posting. It creates a candidate record along with the application in the first stage of the job posting's funnel.
@@ -870,7 +1831,7 @@ paths:
 
   /career/application_fields:
     get:
-      x-tajo-access-area: career
+      x-tajo-scope: career
       summary: List the personnel file fields an application may send
       description: |
         Returns the keys accepted in `answers` when creating a job application, with their type and, for selections, the allowed values. The list depends on the company's profile fields, so read it when setting up the integration and whenever the mapping should be refreshed.
@@ -915,7 +1876,7 @@ paths:
 
   /career/job_postings:
     get:
-      x-tajo-access-area: career
+      x-tajo-scope: career
       summary: List all job postings
       description: |
         Retrieve the job postings that applicants can see: live jobs. Paused, draft and archived jobs are not listed.
@@ -930,12 +1891,13 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/JobPosting'
-              example:
-                - $ref: '#/components/examples/JobPosting'
+              examples:
+                list:
+                  $ref: '#/components/examples/JobPostingList'
 
   /career/job_postings/{id}:
     get:
-      x-tajo-access-area: career
+      x-tajo-scope: career
       summary: Retrieve a job posting
       description: Retrieve a job posting by its unique ID. Jobs that are not listed (see `GET /career/job_postings`) return 404.
       parameters:
@@ -955,16 +1917,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/JobPosting'
-              example:
-                $ref: '#/components/examples/JobPosting'
+              examples:
+                job_posting:
+                  $ref: '#/components/examples/JobPosting'
         '404':
           $ref: '#/components/responses/404'
 
   /assets:
     get:
-      x-tajo-access-area: assets
+      x-tajo-scope: personal_data:section_employee_assets
       summary: List all assets
-      description: Retrieve a list of all assets
+      description: Retrieve all assets of the company. As in Tajo, `employee` (who holds the asset) is only filled for talents of the sub companies the key's asset right covers, and `null` otherwise.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Assets
       responses:
@@ -973,27 +1940,31 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Asset'
-              example:
-                - id: fe97437c-37c0-4cf1-9e26-564d2560f7e9
-                  name: Audi A6
-                  description: null
-                  created_at: "2025-02-07T07:56:11.723+01:00"
-                  updated_at: "2025-02-07T07:56:11.723+01:00"
-                  category:
-                    id: d4f61102-e66e-4717-8ba0-6044ef9b4f7e
-                    name: Dienstwagen
-                  employee:
-                    id: 9c4d5145-7622-4384-8903-fae83500d736
-                    name: Emmy Agostini
-                - "…": "…"
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Asset'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              examples:
+                list:
+                  $ref: '#/components/examples/AssetList'
+        '400':
+          $ref: '#/components/responses/400'
 
   /assets/{id}:
     get:
-      x-tajo-access-area: assets
+      x-tajo-scope: personal_data:section_employee_assets
       summary: Retrieve an asset
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier of the asset
+          schema:
+            type: string
       tags:
         - Assets
       responses:
@@ -1003,25 +1974,21 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Asset'
-              example:
-                - id: fe97437c-37c0-4cf1-9e26-564d2560f7e9
-                  name: Audi A6
-                  description: null
-                  created_at: "2025-02-07T07:56:11.723+01:00"
-                  updated_at: "2025-02-07T07:56:11.723+01:00"
-                  category:
-                    id: d4f61102-e66e-4717-8ba0-6044ef9b4f7e
-                    name: Dienstwagen
-                  employee:
-                    id: 9c4d5145-7622-4384-8903-fae83500d736
-                    name: Emmy Agostini
-                - "…": "…"
+              examples:
+                asset:
+                  $ref: '#/components/examples/Asset'
+        '404':
+          $ref: '#/components/responses/404'
 
   /sub_companies:
     get:
-      x-tajo-access-area: organization
+      x-tajo-scope: personal_data
       summary: List all sub companies
       description: Retrieve a list of all sub companies (business units) in the organization
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Sub Companies
       responses:
@@ -1030,19 +1997,32 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/SubCompany'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SubCompany'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
               example:
-                - id: "ab123456-7890-1234-5678-9abcdef01234"
-                  name: "Tajo GmbH"
-                  created_at: "2024-01-15T10:30:00.000+01:00"
-                  updated_at: "2024-03-20T14:22:00.000+01:00"
-                - "…": "…"
+                data:
+                  - id: "ab123456-7890-1234-5678-9abcdef01234"
+                    name: "Tajo GmbH"
+                    created_at: "2024-01-15T10:30:00.000+01:00"
+                    updated_at: "2024-03-20T14:22:00.000+01:00"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 1
+                  total_pages: 1
+                  has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
 
   /sub_companies/{id}:
     get:
-      x-tajo-access-area: organization
+      x-tajo-scope: personal_data
       summary: Retrieve a sub company
       parameters:
         - name: id
@@ -1070,9 +2050,13 @@ paths:
 
   /work_sites:
     get:
-      x-tajo-access-area: organization
+      x-tajo-scope: personal_data
       summary: List all work sites
       description: Retrieve a list of all work sites/locations in the organization
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Work Sites
       responses:
@@ -1081,23 +2065,36 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/WorkSite'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkSite'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
               example:
-                - id: "cd567890-1234-5678-9abc-def012345678"
-                  name: "Berlin Office"
-                  code: "BER-001"
-                  sub_company:
-                    id: "ab123456-7890-1234-5678-9abcdef01234"
-                    name: "Tajo GmbH"
-                  created_at: "2024-01-15T10:30:00.000+01:00"
-                  updated_at: "2024-03-20T14:22:00.000+01:00"
-                - "…": "…"
+                data:
+                  - id: "cd567890-1234-5678-9abc-def012345678"
+                    name: "Berlin Office"
+                    code: "BER-001"
+                    sub_company:
+                      id: "ab123456-7890-1234-5678-9abcdef01234"
+                      name: "Tajo GmbH"
+                    created_at: "2024-01-15T10:30:00.000+01:00"
+                    updated_at: "2024-03-20T14:22:00.000+01:00"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 1
+                  total_pages: 1
+                  has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
 
   /work_sites/{id}:
     get:
-      x-tajo-access-area: organization
+      x-tajo-scope: personal_data
       summary: Retrieve a work site
       parameters:
         - name: id
@@ -1129,9 +2126,13 @@ paths:
 
   /divisions:
     get:
-      x-tajo-access-area: organization
+      x-tajo-scope: personal_data
       summary: List all divisions
       description: Retrieve a list of all divisions/departments in the organization
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Divisions
       responses:
@@ -1140,20 +2141,33 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Division'
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Division'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
               example:
-                - id: "da7c778a-a444-4308-adfe-8b1c5de25f07"
-                  name: "Marketing"
-                  position: 1
-                  created_at: "2024-01-15T10:30:00.000+01:00"
-                  updated_at: "2024-03-20T14:22:00.000+01:00"
-                - "…": "…"
+                data:
+                  - id: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+                    name: "Marketing"
+                    position: 1
+                    created_at: "2024-01-15T10:30:00.000+01:00"
+                    updated_at: "2024-03-20T14:22:00.000+01:00"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 1
+                  total_pages: 1
+                  has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
 
   /divisions/{id}:
     get:
-      x-tajo-access-area: organization
+      x-tajo-scope: personal_data
       summary: Retrieve a division
       parameters:
         - name: id
@@ -1182,9 +2196,13 @@ paths:
 
   /units:
     get:
-      x-tajo-access-area: organization
+      x-tajo-scope: personal_data
       summary: List all units
-      description: Retrieve a list of all organizational units in the organization
+      description: Retrieve a list of all organizational units (teams) in the organization
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
       tags:
         - Units
       responses:
@@ -1193,24 +2211,65 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Unit'
-              example:
-                - id: "ef901234-5678-9abc-def0-123456789012"
-                  name: "Product Development"
-                  description: "Main product development unit"
-                  sub_company:
-                    id: "ab123456-7890-1234-5678-9abcdef01234"
-                    name: "Tajo GmbH"
-                  parent: null
-                  created_at: "2024-01-15T10:30:00.000+01:00"
-                  updated_at: "2024-03-20T14:22:00.000+01:00"
-                - "…": "…"
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Unit'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              examples:
+                list:
+                  $ref: '#/components/examples/UnitList'
+        '400':
+          $ref: '#/components/responses/400'
+    post:
+      x-tajo-scope: personal_data:section_hr_units
+      summary: Create a unit
+      description: Creates a unit (team) in the org chart, as in Tajo. Needs the right „Teams und Zuordnungen pflegen“. `sub_company_id` is required when the company has more than one sub company; a parent unit must belong to the same sub company.
+      tags:
+        - Units
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                sub_company_id:
+                  type: string
+                  format: uuid
+                parent_id:
+                  type: [string, "null"]
+                  format: uuid
+                  description: The parent unit
+            example:
+              name: "Product Development"
+              sub_company_id: "ab123456-7890-1234-5678-9abcdef01234"
+              parent_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+      responses:
+        '201':
+          description: The unit was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unit'
+              examples:
+                unit:
+                  $ref: '#/components/examples/Unit'
+        '403':
+          $ref: '#/components/responses/403'
+        '422':
+          $ref: '#/components/responses/422'
 
   /units/{id}:
     get:
-      x-tajo-access-area: organization
+      x-tajo-scope: personal_data
       summary: Retrieve a unit
       parameters:
         - name: id
@@ -1228,165 +2287,1681 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Unit'
-              example:
-                id: "ef901234-5678-9abc-def0-123456789012"
-                name: "Product Development"
-                description: "Main product development unit"
-                sub_company:
-                  id: "ab123456-7890-1234-5678-9abcdef01234"
-                  name: "Tajo GmbH"
-                parent: null
-                created_at: "2024-01-15T10:30:00.000+01:00"
-                updated_at: "2024-03-20T14:22:00.000+01:00"
+              examples:
+                unit:
+                  $ref: '#/components/examples/Unit'
         '404':
           $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:section_hr_units
+      summary: Update a unit
+      description: |
+        Renames a unit or moves it in the org chart. Needs the right „Teams und Zuordnungen pflegen“. The parent must belong to the unit's sub company and can't be the unit itself or a unit below it; `parent_id: null` makes it a top-level unit. The sub company can't be changed.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: The unique identifier of the unit
+          schema:
+            type: string
+      tags:
+        - Units
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                parent_id:
+                  type: [string, "null"]
+                  format: uuid
+            example:
+              name: "Product & Design"
+      responses:
+        '200':
+          description: The unit was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unit'
+              examples:
+                unit:
+                  $ref: '#/components/examples/Unit'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /cost_centers:
+    get:
+      x-tajo-scope: personal_data
+      summary: List all cost centers
+      description: Returns the company's cost centers, ordered by key.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
+      tags:
+        - Cost Centers
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CostCenter'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              examples:
+                list:
+                  $ref: '#/components/examples/CostCenterList'
+        '400':
+          $ref: '#/components/responses/400'
+    post:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Create a cost center
+      description: Creates a cost center, as under Einstellungen › Allgemein in Tajo. Needs the right „Kostenstellen pflegen“. The key must be unique within the sub company.
+      tags:
+        - Cost Centers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - key
+                - name
+                - sub_company_id
+              properties:
+                key:
+                  type: string
+                  description: The cost center number
+                name:
+                  type: string
+                sub_company_id:
+                  type: string
+                  format: uuid
+            example:
+              key: "4711"
+              name: "Vertrieb Süd"
+              sub_company_id: "ab123456-7890-1234-5678-9abcdef01234"
+      responses:
+        '201':
+          description: The cost center was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CostCenter'
+              examples:
+                cost_center:
+                  $ref: '#/components/examples/CostCenter'
+        '403':
+          $ref: '#/components/responses/403'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /cost_centers/{id}:
+    get:
+      x-tajo-scope: personal_data
+      summary: Retrieve a cost center
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Cost Centers
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CostCenter'
+              examples:
+                cost_center:
+                  $ref: '#/components/examples/CostCenter'
+        '404':
+          $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Update a cost center
+      description: Changes a cost center's key or name. Needs the right „Kostenstellen pflegen“. The sub company can't be changed.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Cost Centers
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                key:
+                  type: string
+                name:
+                  type: string
+            example:
+              name: "Vertrieb Süd-West"
+      responses:
+        '200':
+          description: The cost center was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CostCenter'
+              examples:
+                cost_center:
+                  $ref: '#/components/examples/CostCenter'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /document_groups:
+    get:
+      x-tajo-scope: personal_data:section_profiles
+      summary: List the document folders
+      description: Returns the company-wide folders of the personnel file that the key may see, in Tajo's order. A talent's own folders are not listed here; they appear in `document_group` of that talent's documents. Not paginated.
+      tags:
+        - Documents
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentGroup'
+              example:
+                - id: "3f2a1b0c-9d8e-4f7a-8b6c-5d4e3f2a1b0c"
+                  name: "Verträge"
+                  visible_to_employee: true
+                  payroll_records: false
+                - id: "8c7b6a59-4e3d-4c2b-9a1f-0e9d8c7b6a59"
+                  name: "Lohnabrechnungen"
+                  visible_to_employee: true
+                  payroll_records: true
+
+  /absence_types:
+    get:
+      x-tajo-scope: personal_data:section_absences
+      summary: List all absence types
+      description: Returns the company's active absence types in Tajo's order, e.g. to map them to another system. `sensitive` marks types (sickness and the like) whose name a key only sees with „Sensible Arten mit Namen sehen“.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
+      tags:
+        - Absences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AbsenceType'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: "5b1f0e2d-3c4a-4b5c-8d6e-7f8091a2b3c4"
+                    name: "Urlaub"
+                    category: "vacation"
+                    duration_unit: "days"
+                    requires_approval: true
+                    sensitive: false
+                    created_at: "2025-01-10T09:00:00.000+01:00"
+                    updated_at: "2025-01-10T09:00:00.000+01:00"
+                  - id: "6c2a1f3e-4d5b-4c6d-9e7f-8091a2b3c4d5"
+                    name: "Krankheit"
+                    category: "sickness"
+                    duration_unit: "days"
+                    requires_approval: false
+                    sensitive: true
+                    created_at: "2025-01-10T09:00:00.000+01:00"
+                    updated_at: "2025-01-10T09:00:00.000+01:00"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 2
+                  total_pages: 1
+                  has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
+
+  /absences:
+    get:
+      x-tajo-scope: personal_data:section_absences
+      summary: List absences
+      description: |
+        Returns the absences of the talents the key's right „Abwesenheiten“ covers, ordered by start date. Absences of all statuses are listed unless filtered by `status`.
+
+        Sickness and other sensitive types are only shown by name to keys with „Sensible Arten mit Namen sehen“; for other keys `absence_type` is `null`, so the absence only shows that the talent is away. Notes, evidence and continued pay are never part of the API.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
+        - name: from
+          in: query
+          description: Only absences that end on or after this date (ISO 8601). An invalid date answers `400`.
+          schema:
+            type: string
+            format: date
+          example: "2027-01-01"
+        - name: to
+          in: query
+          description: Only absences that start on or before this date (ISO 8601). An invalid date answers `400`.
+          schema:
+            type: string
+            format: date
+          example: "2027-01-31"
+        - name: employee_id
+          in: query
+          description: Only absences of this talent (employee id)
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [reported, requested, approved, rejected, cancelled]
+      tags:
+        - Absences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Absence'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              examples:
+                list:
+                  $ref: '#/components/examples/AbsenceList'
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          $ref: '#/components/responses/403'
+
+  /absences/{id}:
+    get:
+      x-tajo-scope: personal_data:section_absences
+      summary: Retrieve an absence
+      description: Retrieve an absence of a talent the key's right „Abwesenheiten“ covers. Sensitive types follow the same rule as in the list.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Absences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Absence'
+              examples:
+                absence:
+                  $ref: '#/components/examples/Absence'
+        '404':
+          $ref: '#/components/responses/404'
+
+  /absence_balances:
+    get:
+      x-tajo-scope: personal_data:section_absences
+      summary: List absence balances
+      description: |
+        Returns the figures of one absence account type for one year per talent, the same as Abwesenheiten › Konten in Tajo: entitlement, taken, booked and remaining balance. Talents are those the key's right „Abwesenheiten“ covers who have an account for the year or are employed during it, ordered by last name. Talents without an account for the year have `null` values. Not paginated.
+
+        Values are in days (working days) or hours, as `absence_account_type.unit` says, rounded to three decimals.
+      parameters:
+        - name: year
+          in: query
+          description: The calendar year, defaults to the current one. A value that isn't a year answers `400`.
+          schema:
+            type: integer
+          example: 2027
+        - name: absence_account_type_id
+          in: query
+          description: The account type. Defaults to the vacation account, or the first active account type. An unknown id falls back to that default as well.
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - Absences
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AbsenceBalances'
+              example:
+                absence_account_type:
+                  id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+                  name: "Urlaub"
+                  unit: "days"
+                year: 2027
+                balances:
+                  - employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                    entitlement: 32.0
+                    taken: 5.0
+                    booked: 10.0
+                    balance: 17.0
+                  - employee_id: "9c4d5145-7622-4384-8903-fae83500d736"
+                    entitlement: null
+                    taken: null
+                    booked: null
+                    balance: null
+        '400':
+          $ref: '#/components/responses/400'
+        '404':
+          description: The company has no active absence account type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /webhook_events:
+    get:
+      x-tajo-scope: personal_data
+      summary: List the webhook events
+      description: Returns every event a webhook can subscribe to, with what it means (in German). The payloads are described in the section Webhooks. Not paginated.
+      tags:
+        - Webhook Subscriptions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                    description:
+                      type: string
+              example:
+                - name: "talent.created"
+                  description: "Ein Talent wurde angelegt."
+                - name: "talent.updated"
+                  description: "Felder der Personalakte wurden geändert; genannt werden die geänderten Felder."
+
+  /webhook_subscriptions:
+    get:
+      x-tajo-scope: personal_data
+      summary: List the key's webhook subscriptions
+      description: Returns the webhook subscriptions of the calling key, oldest first. A key only sees its own subscriptions. The secret is not included.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      tags:
+        - Webhook Subscriptions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WebhookSubscription'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              examples:
+                list:
+                  $ref: '#/components/examples/WebhookSubscriptionList'
+    post:
+      x-tajo-scope: personal_data
+      summary: Create a webhook subscription
+      description: |
+        Subscribes an HTTPS address to events from `GET /webhook_events`. A key has at most 10 subscriptions.
+
+        **The response is the only one that contains `secret`.** Store it to check the signature of the requests (see Webhooks). Admins can also see it in Tajo on the key.
+      tags:
+        - Webhook Subscriptions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - url
+                - events
+              properties:
+                url:
+                  type: string
+                  format: uri
+                  description: An `https://` address, at most 500 characters
+                events:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    enum: [talent.created, talent.updated, talent.stage_changed, talent.deleted, absence.requested, absence.reported, absence.approved, absence.rejected, absence.cancelled, boarding.started, boarding.completed, qualification.expiring, qualification.expired]
+            example:
+              url: "https://hooks.example.com/tajo"
+              events: ["talent.created", "talent.stage_changed"]
+      responses:
+        '201':
+          description: The subscription was created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/WebhookSubscription'
+                  - type: object
+                    properties:
+                      secret:
+                        type: string
+                        description: The signing secret, only in this response
+              example:
+                id: "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
+                url: "https://hooks.example.com/tajo"
+                events: ["talent.created", "talent.stage_changed"]
+                disabled_at: null
+                disabled_reason: null
+                created_at: "2026-12-01T10:00:00.000+01:00"
+                updated_at: "2026-12-01T10:00:00.000+01:00"
+                active: true
+                secret: "whsec_6f1d0c9b8a7e6d5c4b3a29180f7e6d5c4b3a2918"
+        '403':
+          $ref: '#/components/responses/403'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /webhook_subscriptions/{id}:
+    get:
+      x-tajo-scope: personal_data
+      summary: Retrieve a webhook subscription
+      description: Subscriptions of other keys answer `404`. The secret is not included.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Webhook Subscriptions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookSubscription'
+              examples:
+                webhook_subscription:
+                  $ref: '#/components/examples/WebhookSubscription'
+        '404':
+          $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data
+      summary: Update a webhook subscription
+      description: |
+        Changes the address or the events. `active: true` switches a subscription back on after failed deliveries switched it off: deliveries still waiting are sent again, starting over with the retry schedule. `active: false` has no effect; delete the subscription to stop it.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Webhook Subscriptions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                url:
+                  type: string
+                  format: uri
+                events:
+                  type: array
+                  description: Replaces the subscribed events
+                  items:
+                    type: string
+                active:
+                  type: boolean
+                  description: "`true` switches a switched-off subscription back on"
+            example:
+              active: true
+      responses:
+        '200':
+          description: The subscription was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookSubscription'
+              examples:
+                webhook_subscription:
+                  $ref: '#/components/examples/WebhookSubscription'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+    delete:
+      x-tajo-scope: personal_data
+      summary: Delete a webhook subscription
+      description: Deletes the subscription with its delivery log. Nothing more is sent to it.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Webhook Subscriptions
+      responses:
+        '204':
+          description: The subscription was deleted
+        '404':
+          $ref: '#/components/responses/404'
+
+  /webhook_subscriptions/{id}/test:
+    post:
+      x-tajo-scope: personal_data
+      summary: Send a test event
+      description: Sends a `ping` event (with empty `data`) to the subscription's address right away, signed like real events, to check the address and the signature check. The answer is the new delivery; follow its result in the delivery log. A failed ping is retried like other deliveries.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Webhook Subscriptions
+      responses:
+        '202':
+          description: The ping is being sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDelivery'
+              example:
+                id: "7d8e9f0a-1b2c-4d3e-8f4a-5b6c7d8e9f0a"
+                event_name: "ping"
+                status: "pending"
+                attempts: 0
+                response_status: null
+                last_error: null
+                next_attempt_at: "2026-12-01T10:05:00.000+01:00"
+                delivered_at: null
+                created_at: "2026-12-01T10:05:00.000+01:00"
+                event_id: "c0ffee00-1234-4abc-9def-0123456789ab"
+        '404':
+          $ref: '#/components/responses/404'
+
+  /webhook_subscriptions/{id}/deliveries:
+    get:
+      x-tajo-scope: personal_data
+      summary: List a subscription's deliveries
+      description: The delivery log of the last 30 days, newest first. Each delivery is one event sent to this subscription, with its attempts.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      tags:
+        - Webhook Subscriptions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WebhookDelivery'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: "4e5f6a7b-8c9d-4e0f-a1b2-c3d4e5f6a7b8"
+                    event_name: "talent.updated"
+                    status: "delivered"
+                    attempts: 1
+                    response_status: 200
+                    last_error: null
+                    next_attempt_at: null
+                    delivered_at: "2026-12-01T09:30:14.000+01:00"
+                    created_at: "2026-12-01T09:30:13.000+01:00"
+                    event_id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+                  - id: "5f6a7b8c-9d0e-4f1a-b2c3-d4e5f6a7b8c9"
+                    event_name: "talent.created"
+                    status: "pending"
+                    attempts: 2
+                    response_status: 503
+                    last_error: "HTTP 503"
+                    next_attempt_at: "2026-12-01T09:40:02.000+01:00"
+                    delivered_at: null
+                    created_at: "2026-12-01T09:34:01.000+01:00"
+                    event_id: "1c8f6b63-4a8d-4b9f-8e66-7d2a3f9b0c21"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 2
+                  total_pages: 1
+                  has_next_page: false
+        '404':
+          $ref: '#/components/responses/404'
+
+webhooks:
+  talent.created:
+    post:
+      summary: talent.created
+      description: |
+        A talent was created, in Tajo, through the API or by an import.
+
+        Sent for talents the key sees.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TalentEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "talent.created"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  talent.updated:
+    post:
+      summary: talent.updated
+      description: |
+        Fields of a talent's personnel file changed. `fields` names the changed fields.
+
+        Only fields the key may see are named; if none of the changed fields is visible, nothing is sent.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TalentUpdatedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "talent.updated"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                fields: ["city", "zip_code", "custom_66b45c"]
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  talent.stage_changed:
+    post:
+      summary: talent.stage_changed
+      description: |
+        A talent's stage changed, e.g. to `leaver`. Comes together with `talent.updated`.
+
+        Sent for talents the key sees, if the key may see `stage`.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TalentStageChangedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "talent.stage_changed"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                from: "employee"
+                to: "leaver"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  talent.deleted:
+    post:
+      summary: talent.deleted
+      description: |
+        A talent was deleted.
+
+        Sent for talents the key saw. The talent can't be fetched anymore.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TalentEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "talent.deleted"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  absence.requested:
+    post:
+      summary: absence.requested
+      description: |
+        An absence was requested.
+
+        Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AbsenceEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "absence.requested"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                absence_id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a"
+                absence_type_id: "5b1f0e2d-3c4a-4b5c-8d6e-7f8091a2b3c4"
+                starts_on: "2027-01-04"
+                ends_on: "2027-01-08"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  absence.reported:
+    post:
+      summary: absence.reported
+      description: |
+        An absence was reported, e.g. a sick note.
+
+        Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AbsenceEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "absence.reported"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                absence_id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a"
+                absence_type_id: "5b1f0e2d-3c4a-4b5c-8d6e-7f8091a2b3c4"
+                starts_on: "2027-01-04"
+                ends_on: "2027-01-08"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  absence.approved:
+    post:
+      summary: absence.approved
+      description: |
+        An absence was approved, or entered without approval.
+
+        Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AbsenceEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "absence.approved"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                absence_id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a"
+                absence_type_id: "5b1f0e2d-3c4a-4b5c-8d6e-7f8091a2b3c4"
+                starts_on: "2027-01-04"
+                ends_on: "2027-01-08"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  absence.rejected:
+    post:
+      summary: absence.rejected
+      description: |
+        An absence request was rejected.
+
+        Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AbsenceEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "absence.rejected"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                absence_id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a"
+                absence_type_id: "5b1f0e2d-3c4a-4b5c-8d6e-7f8091a2b3c4"
+                starts_on: "2027-01-04"
+                ends_on: "2027-01-08"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  absence.cancelled:
+    post:
+      summary: absence.cancelled
+      description: |
+        An absence was cancelled.
+
+        Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AbsenceEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "absence.cancelled"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                absence_id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a"
+                absence_type_id: "5b1f0e2d-3c4a-4b5c-8d6e-7f8091a2b3c4"
+                starts_on: "2027-01-04"
+                ends_on: "2027-01-08"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  boarding.started:
+    post:
+      summary: boarding.started
+      description: |
+        A preboarding, onboarding or offboarding started.
+
+        Sent for talents the key sees.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/BoardingEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "boarding.started"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                boarding_id: "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d"
+                stage: "onboarding"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  boarding.completed:
+    post:
+      summary: boarding.completed
+      description: |
+        A preboarding, onboarding or offboarding was completed.
+
+        Sent for talents the key sees.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/BoardingEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "boarding.completed"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                boarding_id: "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d"
+                stage: "onboarding"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  qualification.expiring:
+    post:
+      summary: qualification.expiring
+      description: |
+        A talent's qualification expires soon.
+
+        Sent for talents the key sees, with the right „Skill Center“.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/QualificationEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "qualification.expiring"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                employee_qualification_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                qualification_id: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
+                expires_on: "2027-01-31"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  qualification.expired:
+    post:
+      summary: qualification.expired
+      description: |
+        A talent's qualification expired.
+
+        Sent for talents the key sees, with the right „Skill Center“.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/QualificationEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "qualification.expired"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                employee_qualification_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                qualification_id: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
+                expires_on: "2027-01-31"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  ping:
+    post:
+      summary: ping
+      description: |
+        A test sent with `POST /webhook_subscriptions/{id}/test`. Not part of `GET /webhook_events` and can't be subscribed to.
+
+        Sent to the subscription it was requested for. `data` is empty.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookPayload'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "ping"
+              occurred_at: "2026-12-01T09:30:12+01:00"
+              data: {}
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
 
 components:
   examples:
     Employee:
-      id: f8bbe977-47df-4191-853d-5a1a8001f76c
-      name: Agostini
-      first_name: Emmy
-      job_title: Marketing Specialist
-      email: emmy.agostini@tajo.pro
-      sex: female
-      birthday: "2000-07-27"
-      marital_status: null
-      employee_number: "015"
-      nationality: "German"
-      tax_number: "123456789"
-      health_insurance_name: null
-      health_insurance_kind: null
-      health_insurance_number: null
-      drivers_licence: null
-      iban: null
-      bic: null
-      bank_account_holder: null
-      starts_on: "2025-09-01"
-      leaves_on: null
-      first_day_on: "2025-09-01"
-      last_day_on: null
-      probation_period: 3
-      notice_period: 4
-      exit_time: null
-      weekly_hours: 40
-      vacation_days: 30
-      phone_number: null
-      street: null
-      additional_address_line: null
-      zip_code: null
-      city: null
-      country: null
-      birthplace: null
-      social_security_number: null
-      stage: employee
-      employment: full_time
-      created_at: "2025-07-22T16:15:52.568+02:00"
-      updated_at: "2025-07-27T10:18:42.382+02:00"
-      supervisor:
-        id: "9c4d5145-7622-4384-8903-fae83500d736"
-        first_name: "Max"
-        name: "Mustermann"
-        employee_number: "001"
-      buddy:
-        id: "7f123456-7890-1234-5678-9abcdef01234"
-        first_name: "Anna"
-        name: "Schmidt"
-        employee_number: "042"
-      division:
-        id: "da7c778a-a444-4308-adfe-8b1c5de25f07"
-        name: "Marketing"
-      sub_company:
-        id: "ab123456-7890-1234-5678-9abcdef01234"
-        name: "Tajo GmbH"
-      work_site:
-        id: "cd567890-1234-5678-9abc-def012345678"
-        name: "Berlin Office"
-      units:
-        - id: "ef901234-5678-9abc-def0-123456789012"
-          name: "Product Development"
-        - id: "f3456789-0123-4567-89ab-cdef01234567"
-          name: "Engineering"
-      custom_attributes:
-        custom_66b45c:
-          value: emmy@example.com
-          type: string
-          name: E-mail (private)
-        custom_7721d7:
-          value: "100"
-          type: string
-          name: Cost Center
-        custom_b2333c:
-          value: true
-          type: boolean
-          name: Accepted DSGVO
+      value:
+        id: f8bbe977-47df-4191-853d-5a1a8001f76c
+        name: Agostini
+        first_name: Emmy
+        job_title: Marketing Specialist
+        email: emmy.agostini@tajo.pro
+        sex: female
+        birthday: "2000-07-27"
+        marital_status: null
+        employee_number: "015"
+        nationality: "German"
+        tax_number: "123456789"
+        health_insurance_name: null
+        health_insurance_kind: null
+        health_insurance_number: null
+        drivers_licence: null
+        iban: null
+        bic: null
+        bank_account_holder: null
+        starts_on: "2025-09-01"
+        leaves_on: null
+        first_day_on: "2025-09-01"
+        last_day_on: null
+        probation_period: 3
+        notice_period: 4
+        exit_time: null
+        weekly_hours: "40.0"
+        vacation_days: 30
+        phone_number: null
+        street: null
+        additional_address_line: null
+        zip_code: null
+        city: null
+        country: null
+        birthplace: null
+        social_security_number: null
+        stage: employee
+        employment: full_time
+        created_at: "2025-07-22T16:15:52.568+02:00"
+        updated_at: "2025-07-27T10:18:42.382+02:00"
+        supervisor:
+          id: "9c4d5145-7622-4384-8903-fae83500d736"
+          first_name: "Max"
+          name: "Mustermann"
+          employee_number: "001"
+        buddy:
+          id: "7f123456-7890-1234-5678-9abcdef01234"
+          first_name: "Anna"
+          name: "Schmidt"
+          employee_number: "042"
+        division:
+          id: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+          name: "Marketing"
+        sub_company:
+          id: "ab123456-7890-1234-5678-9abcdef01234"
+          name: "Tajo GmbH"
+        work_site:
+          id: "cd567890-1234-5678-9abc-def012345678"
+          name: "Berlin Office"
+        units:
+          - id: "ef901234-5678-9abc-def0-123456789012"
+            name: "Product Development"
+          - id: "f3456789-0123-4567-89ab-cdef01234567"
+            name: "Engineering"
+        custom_attributes:
+          custom_66b45c:
+            value: emmy@example.com
+            type: string
+            name: E-mail (private)
+          custom_7721d7:
+            value: "100"
+            type: string
+            name: Cost Center
+          custom_b2333c:
+            value: true
+            type: boolean
+            name: Accepted DSGVO
     Asset:
-      id: fe97437c-37c0-4cf1-9e26-564d2560f7e9
-      name: Audi A6
-      description: null
-      created_at: "2025-02-07T07:56:11.723+01:00"
-      updated_at: "2025-02-07T07:56:11.723+01:00"
-      category:
-        id: d4f61102-e66e-4717-8ba0-6044ef9b4f7e
-        name: Dienstwagen
-      employee:
-        id: 9c4d5145-7622-4384-8903-fae83500d736
-        name: Emmy Agostini
-
+      value:
+        id: fe97437c-37c0-4cf1-9e26-564d2560f7e9
+        name: Audi A6
+        description: null
+        created_at: "2025-02-07T07:56:11.723+01:00"
+        updated_at: "2025-02-07T07:56:11.723+01:00"
+        category:
+          id: d4f61102-e66e-4717-8ba0-6044ef9b4f7e
+          name: Dienstwagen
+        employee:
+          id: 9c4d5145-7622-4384-8903-fae83500d736
+          name: Emmy Agostini
     JobPosting:
-      id: c516a1cf-77ed-4d64-85f1-2553b051207c
-      name: "Marketing Manager (m/w/d)"
-      code: "373016"
-      starts_on: "2025-10-01"
-      location: "St.Wendel"
-      schedule: full_time
-      workplace: hybrid
-      custom_division: "Marketing & Kommunikation"
-      valid_through: null
-      created_at: "2024-11-02T16:56:07.783+01:00"
-      updated_at: "2025-01-04T09:11:59.082+01:00"
-      description: "<h2>About us</h2>\n<p>We are a family business.</p>\n<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
-      body: "<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
-      inbound_email: "jobs.musterfirma.373016@inbox.tajo.pro"
-      division:
-        id: da7c778a-a444-4308-adfe-8b1c5de25f07
-        name: Marketing
-      locations:
-        - id: 5f42e3e7-4e23-515a-9dd6-d4ca0fe4106c
-          name: "Zentrale St. Wendel"
-          sub_company:
-            id: 0b9c2f6e-1d7a-4c55-9a3e-2f1d0c8b7a61
+      value:
+        id: c516a1cf-77ed-4d64-85f1-2553b051207c
+        name: "Marketing Manager (m/w/d)"
+        code: "373016"
+        starts_on: "2025-10-01"
+        location: "St.Wendel"
+        schedule: full_time
+        workplace: hybrid
+        custom_division: "Marketing & Kommunikation"
+        valid_through: null
+        created_at: "2024-11-02T16:56:07.783+01:00"
+        updated_at: "2025-01-04T09:11:59.082+01:00"
+        description: "<h2>About us</h2>\n<p>We are a family business.</p>\n<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
+        body: "<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
+        inbound_email: "jobs.musterfirma.373016@inbox.tajo.pro"
+        division:
+          id: da7c778a-a444-4308-adfe-8b1c5de25f07
+          name: Marketing
+        locations:
+          - id: 5f42e3e7-4e23-515a-9dd6-d4ca0fe4106c
+            name: "Zentrale St. Wendel"
+            sub_company:
+              id: 0b9c2f6e-1d7a-4c55-9a3e-2f1d0c8b7a61
+              name: "Musterfirma GmbH"
+            address:
+              street: "Bahnhofstraße 12"
+              zip_code: "66606"
+              city: "St. Wendel"
+              state: null
+              country_code: "DE"
+        sub_companies:
+          - id: 0b9c2f6e-1d7a-4c55-9a3e-2f1d0c8b7a61
             name: "Musterfirma GmbH"
-          address:
-            street: "Bahnhofstraße 12"
-            zip_code: "66606"
-            city: "St. Wendel"
-            state: null
-            country_code: "DE"
-      sub_companies:
-        - id: 0b9c2f6e-1d7a-4c55-9a3e-2f1d0c8b7a61
-          name: "Musterfirma GmbH"
-      salary:
-        min: 50000.0
-        max: 60000.0
-        currency: EUR
-        period: year
-      contact:
-        name: "Erika Muster"
-        role: "Recruiting"
-        email: "jobs@musterfirma.de"
-        phone: "06851 1234"
-      application_forms:
-        - id: 2a8d6c1e-5b3f-4e7a-8c9d-0e1f2a3b4c5d
-          name: "Bewerbung"
-          button_label: "Jetzt bewerben"
-          apply_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016/apply"
-        - id: 7e6f5d4c-3b2a-4190-8f7e-6d5c4b3a2918
-          name: "Rückruf"
-          button_label: "Rückruf anfordern"
-          apply_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016/apply/7e6f5d4c-3b2a-4190-8f7e-6d5c4b3a2918"
-      header_image_url: "https://jobs.tajo.pro/musterfirma/media/3c2b1a09-8f7e-4d6c-5b4a-392817161514/lg"
-      career_site_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016"
+        salary:
+          min: 50000.0
+          max: 60000.0
+          currency: EUR
+          period: year
+        contact:
+          name: "Erika Muster"
+          role: "Recruiting"
+          email: "jobs@musterfirma.de"
+          phone: "06851 1234"
+        application_forms:
+          - id: 2a8d6c1e-5b3f-4e7a-8c9d-0e1f2a3b4c5d
+            name: "Bewerbung"
+            button_label: "Jetzt bewerben"
+            apply_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016/apply"
+          - id: 7e6f5d4c-3b2a-4190-8f7e-6d5c4b3a2918
+            name: "Rückruf"
+            button_label: "Rückruf anfordern"
+            apply_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016/apply/7e6f5d4c-3b2a-4190-8f7e-6d5c4b3a2918"
+        header_image_url: "https://jobs.tajo.pro/musterfirma/media/3c2b1a09-8f7e-4d6c-5b4a-392817161514/lg"
+        career_site_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016"
+    Unit:
+      value:
+        id: "ef901234-5678-9abc-def0-123456789012"
+        name: "Product Development"
+        description: "Main product development unit"
+        sub_company:
+          id: "ab123456-7890-1234-5678-9abcdef01234"
+          name: "Tajo GmbH"
+        parent:
+          id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+          name: "Engineering"
+        created_at: "2024-01-15T10:30:00.000+01:00"
+        updated_at: "2024-03-20T14:22:00.000+01:00"
+    CostCenter:
+      value:
+        id: "0d3a7c1e-2b4f-4e6a-8c9d-1f2e3a4b5c6d"
+        key: "4711"
+        name: "Vertrieb Süd"
+        sub_company_id: "ab123456-7890-1234-5678-9abcdef01234"
+        created_at: "2026-02-03T08:15:00.000+01:00"
+        updated_at: "2026-02-03T08:15:00.000+01:00"
+    Document:
+      value:
+        id: "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b"
+        expires_on: null
+        created_at: "2026-11-30T16:02:11.000+01:00"
+        updated_at: "2026-11-30T16:02:11.000+01:00"
+        filename: "Lohnabrechnung_2026-11.pdf"
+        content_type: "application/pdf"
+        byte_size: 84213
+        document_group:
+          id: "8c7b6a59-4e3d-4c2b-9a1f-0e9d8c7b6a59"
+          name: "Lohnabrechnungen"
+          individual: false
+        file_url: "https://tajo.pro/api/v1/employees/f8bbe977-47df-4191-853d-5a1a8001f76c/documents/e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b/file"
+    Absence:
+      value:
+        id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a"
+        employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+        status: "approved"
+        starts_on: "2027-01-04"
+        ends_on: "2027-01-08"
+        day_portion: "full"
+        duration_minutes: null
+        working_days: 5
+        requested_at: "2026-11-20T10:00:00.000+01:00"
+        decided_at: "2026-11-21T08:30:00.000+01:00"
+        created_at: "2026-11-20T10:00:00.000+01:00"
+        updated_at: "2026-11-21T08:30:00.000+01:00"
+        absence_type:
+          id: "5b1f0e2d-3c4a-4b5c-8d6e-7f8091a2b3c4"
+          name: "Urlaub"
+          category: "vacation"
+    WebhookSubscription:
+      value:
+        id: "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
+        url: "https://hooks.example.com/tajo"
+        events: ["talent.created", "talent.stage_changed"]
+        disabled_at: null
+        disabled_reason: null
+        created_at: "2026-12-01T10:00:00.000+01:00"
+        updated_at: "2026-12-01T10:00:00.000+01:00"
+        active: true
+    EmployeeList:
+      value:
+        data:
+          - id: f8bbe977-47df-4191-853d-5a1a8001f76c
+            name: Agostini
+            first_name: Emmy
+            job_title: Marketing Specialist
+            email: emmy.agostini@tajo.pro
+            sex: female
+            birthday: "2000-07-27"
+            marital_status: null
+            employee_number: "015"
+            nationality: "German"
+            tax_number: "123456789"
+            health_insurance_name: null
+            health_insurance_kind: null
+            health_insurance_number: null
+            drivers_licence: null
+            iban: null
+            bic: null
+            bank_account_holder: null
+            starts_on: "2025-09-01"
+            leaves_on: null
+            first_day_on: "2025-09-01"
+            last_day_on: null
+            probation_period: 3
+            notice_period: 4
+            exit_time: null
+            weekly_hours: "40.0"
+            vacation_days: 30
+            phone_number: null
+            street: null
+            additional_address_line: null
+            zip_code: null
+            city: null
+            country: null
+            birthplace: null
+            social_security_number: null
+            stage: employee
+            employment: full_time
+            created_at: "2025-07-22T16:15:52.568+02:00"
+            updated_at: "2025-07-27T10:18:42.382+02:00"
+            supervisor:
+              id: "9c4d5145-7622-4384-8903-fae83500d736"
+              first_name: "Max"
+              name: "Mustermann"
+              employee_number: "001"
+            buddy:
+              id: "7f123456-7890-1234-5678-9abcdef01234"
+              first_name: "Anna"
+              name: "Schmidt"
+              employee_number: "042"
+            division:
+              id: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+              name: "Marketing"
+            sub_company:
+              id: "ab123456-7890-1234-5678-9abcdef01234"
+              name: "Tajo GmbH"
+            work_site:
+              id: "cd567890-1234-5678-9abc-def012345678"
+              name: "Berlin Office"
+            units:
+              - id: "ef901234-5678-9abc-def0-123456789012"
+                name: "Product Development"
+              - id: "f3456789-0123-4567-89ab-cdef01234567"
+                name: "Engineering"
+            custom_attributes:
+              custom_66b45c:
+                value: emmy@example.com
+                type: string
+                name: E-mail (private)
+              custom_7721d7:
+                value: "100"
+                type: string
+                name: Cost Center
+              custom_b2333c:
+                value: true
+                type: boolean
+                name: Accepted DSGVO
+        meta:
+          current_page: 1
+          per_page: 50
+          total_count: 1
+          total_pages: 1
+          has_next_page: false
+    DocumentList:
+      value:
+        data:
+          - id: "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b"
+            expires_on: null
+            created_at: "2026-11-30T16:02:11.000+01:00"
+            updated_at: "2026-11-30T16:02:11.000+01:00"
+            filename: "Lohnabrechnung_2026-11.pdf"
+            content_type: "application/pdf"
+            byte_size: 84213
+            document_group:
+              id: "8c7b6a59-4e3d-4c2b-9a1f-0e9d8c7b6a59"
+              name: "Lohnabrechnungen"
+              individual: false
+            file_url: "https://tajo.pro/api/v1/employees/f8bbe977-47df-4191-853d-5a1a8001f76c/documents/e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b/file"
+        meta:
+          current_page: 1
+          per_page: 50
+          total_count: 1
+          total_pages: 1
+          has_next_page: false
+    AssetList:
+      value:
+        data:
+          - id: fe97437c-37c0-4cf1-9e26-564d2560f7e9
+            name: Audi A6
+            description: null
+            created_at: "2025-02-07T07:56:11.723+01:00"
+            updated_at: "2025-02-07T07:56:11.723+01:00"
+            category:
+              id: d4f61102-e66e-4717-8ba0-6044ef9b4f7e
+              name: Dienstwagen
+            employee:
+              id: 9c4d5145-7622-4384-8903-fae83500d736
+              name: Emmy Agostini
+        meta:
+          current_page: 1
+          per_page: 50
+          total_count: 1
+          total_pages: 1
+          has_next_page: false
+    UnitList:
+      value:
+        data:
+          - id: "ef901234-5678-9abc-def0-123456789012"
+            name: "Product Development"
+            description: "Main product development unit"
+            sub_company:
+              id: "ab123456-7890-1234-5678-9abcdef01234"
+              name: "Tajo GmbH"
+            parent:
+              id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+              name: "Engineering"
+            created_at: "2024-01-15T10:30:00.000+01:00"
+            updated_at: "2024-03-20T14:22:00.000+01:00"
+        meta:
+          current_page: 1
+          per_page: 50
+          total_count: 1
+          total_pages: 1
+          has_next_page: false
+    CostCenterList:
+      value:
+        data:
+          - id: "0d3a7c1e-2b4f-4e6a-8c9d-1f2e3a4b5c6d"
+            key: "4711"
+            name: "Vertrieb Süd"
+            sub_company_id: "ab123456-7890-1234-5678-9abcdef01234"
+            created_at: "2026-02-03T08:15:00.000+01:00"
+            updated_at: "2026-02-03T08:15:00.000+01:00"
+        meta:
+          current_page: 1
+          per_page: 50
+          total_count: 1
+          total_pages: 1
+          has_next_page: false
+    WebhookSubscriptionList:
+      value:
+        data:
+          - id: "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
+            url: "https://hooks.example.com/tajo"
+            events: ["talent.created", "talent.stage_changed"]
+            disabled_at: null
+            disabled_reason: null
+            created_at: "2026-12-01T10:00:00.000+01:00"
+            updated_at: "2026-12-01T10:00:00.000+01:00"
+            active: true
+        meta:
+          current_page: 1
+          per_page: 50
+          total_count: 1
+          total_pages: 1
+          has_next_page: false
+    JobPostingList:
+      value:
+        - id: c516a1cf-77ed-4d64-85f1-2553b051207c
+          name: "Marketing Manager (m/w/d)"
+          code: "373016"
+          starts_on: "2025-10-01"
+          location: "St.Wendel"
+          schedule: full_time
+          workplace: hybrid
+          custom_division: "Marketing & Kommunikation"
+          valid_through: null
+          created_at: "2024-11-02T16:56:07.783+01:00"
+          updated_at: "2025-01-04T09:11:59.082+01:00"
+          description: "<h2>About us</h2>\n<p>We are a family business.</p>\n<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
+          body: "<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
+          inbound_email: "jobs.musterfirma.373016@inbox.tajo.pro"
+          division:
+            id: da7c778a-a444-4308-adfe-8b1c5de25f07
+            name: Marketing
+          locations:
+            - id: 5f42e3e7-4e23-515a-9dd6-d4ca0fe4106c
+              name: "Zentrale St. Wendel"
+              sub_company:
+                id: 0b9c2f6e-1d7a-4c55-9a3e-2f1d0c8b7a61
+                name: "Musterfirma GmbH"
+              address:
+                street: "Bahnhofstraße 12"
+                zip_code: "66606"
+                city: "St. Wendel"
+                state: null
+                country_code: "DE"
+          sub_companies:
+            - id: 0b9c2f6e-1d7a-4c55-9a3e-2f1d0c8b7a61
+              name: "Musterfirma GmbH"
+          salary:
+            min: 50000.0
+            max: 60000.0
+            currency: EUR
+            period: year
+          contact:
+            name: "Erika Muster"
+            role: "Recruiting"
+            email: "jobs@musterfirma.de"
+            phone: "06851 1234"
+          application_forms:
+            - id: 2a8d6c1e-5b3f-4e7a-8c9d-0e1f2a3b4c5d
+              name: "Bewerbung"
+              button_label: "Jetzt bewerben"
+              apply_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016/apply"
+            - id: 7e6f5d4c-3b2a-4190-8f7e-6d5c4b3a2918
+              name: "Rückruf"
+              button_label: "Rückruf anfordern"
+              apply_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016/apply/7e6f5d4c-3b2a-4190-8f7e-6d5c4b3a2918"
+          header_image_url: "https://jobs.tajo.pro/musterfirma/media/3c2b1a09-8f7e-4d6c-5b4a-392817161514/lg"
+          career_site_url: "https://jobs.tajo.pro/musterfirma/jobs/marketing-manager-m-w-d-373016"
+    EmployeeCostCenterList:
+      value:
+        - id: "b7c8d9e0-f1a2-4b3c-8d4e-5f6a7b8c9d0e"
+          cost_center_id: "0d3a7c1e-2b4f-4e6a-8c9d-1f2e3a4b5c6d"
+          key: "4711"
+          name: "Vertrieb Süd"
+          allocation_percentage: "100.0"
+          primary: true
+          valid_from: "2026-01-01"
+          valid_until: null
+          active: true
+    AbsenceList:
+      value:
+        data:
+          - id: "3d4e5f6a-7b8c-4d9e-8f0a-1b2c3d4e5f6a"
+            employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+            status: "approved"
+            starts_on: "2027-01-04"
+            ends_on: "2027-01-08"
+            day_portion: "full"
+            duration_minutes: null
+            working_days: 5
+            requested_at: "2026-11-20T10:00:00.000+01:00"
+            decided_at: "2026-11-21T08:30:00.000+01:00"
+            created_at: "2026-11-20T10:00:00.000+01:00"
+            updated_at: "2026-11-21T08:30:00.000+01:00"
+            absence_type:
+              id: "5b1f0e2d-3c4a-4b5c-8d6e-7f8091a2b3c4"
+              name: "Urlaub"
+              category: "vacation"
+          - id: "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+            employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+            status: "reported"
+            starts_on: "2027-01-18"
+            ends_on: "2027-01-19"
+            day_portion: "full"
+            duration_minutes: null
+            working_days: 2
+            requested_at: "2027-01-18T07:12:00.000+01:00"
+            decided_at: null
+            created_at: "2027-01-18T07:12:00.000+01:00"
+            updated_at: "2027-01-18T07:12:00.000+01:00"
+            absence_type: null
+        meta:
+          current_page: 1
+          per_page: 50
+          total_count: 2
+          total_pages: 1
+          has_next_page: false
+
   parameters:
     Page:
       name: page
@@ -1405,6 +3980,52 @@ components:
         minimum: 1
         maximum: 100
         default: 50
+    UpdatedSince:
+      name: updated_since
+      in: query
+      description: Only records changed at or after this time (ISO 8601). An invalid value answers `400`.
+      schema:
+        type: string
+        format: date-time
+      example: "2026-11-30T08:00:00Z"
+    EmployeeId:
+      name: id
+      in: path
+      required: true
+      description: The employee's id, or their employee number if the key may see `employee_number`
+      schema:
+        type: string
+    Id:
+      name: id
+      in: path
+      required: true
+      description: The record's id
+      schema:
+        type: string
+        format: uuid
+    TajoEventHeader:
+      name: Tajo-Event
+      in: header
+      required: true
+      description: The event name, e.g. `talent.updated`
+      schema:
+        type: string
+    TajoDeliveryHeader:
+      name: Tajo-Delivery
+      in: header
+      required: true
+      description: The delivery's id, the same in every attempt of this delivery
+      schema:
+        type: string
+        format: uuid
+    TajoSignatureHeader:
+      name: Tajo-Signature
+      in: header
+      required: true
+      description: "`t=<unix time>,v1=<hex HMAC-SHA256 of \"<t>.<raw body>\" with the subscription's secret>`, see Webhooks"
+      schema:
+        type: string
+      example: "t=1764577812,v1=5f0c3a9e8b7d6c5b4a39281706f5e4d3c2b1a09f8e7d6c5b4a39281706f5e4d3"
   schemas:
     ApplicationField:
       type: object
@@ -1450,8 +4071,43 @@ components:
           type: string
           example: "SpenditCard"
         description:
-          type: string
+          type: [string, "null"]
           example: "The amount that is added to the payroll on a monthly basis"
+        category:
+          type: object
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        meta_values:
+          type: array
+          description: The values of the category's additional fields
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              name:
+                type: string
+              kind:
+                type: string
+              value: {}
+        employee:
+          type: [object, "null"]
+          description: Who holds the asset. `null` if nobody does, or if the key's asset right doesn't cover the holder's sub company.
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+              description: The holder's full name
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
 
     CustomAttribute:
       type: object
@@ -1492,8 +4148,7 @@ components:
           description: The name of the division/department
           example: "Marketing"
         position:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
           description: The position/sort order of the division
           example: 1
         created_at:
@@ -1508,187 +4163,332 @@ components:
           example: "2024-03-20T14:22:00.000+01:00"
 
     Employee:
+      description: |
+        A talent. Fields the access key may not see are left out entirely (also `supervisor`, `buddy`, `division`, `sub_company` and `work_site`); `id`, `first_name`, `name`, `job_title`, `created_at` and `updated_at` are always included.
+      allOf:
+        - type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+              readOnly: true
+              example: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+        - $ref: '#/components/schemas/EmployeeFields'
+        - type: object
+          properties:
+            created_at:
+              type: string
+              format: date-time
+              readOnly: true
+            updated_at:
+              type: string
+              format: date-time
+              readOnly: true
+            supervisor:
+              type: [object, "null"]
+              description: "The supervisor. `employee_number` only if the key may see it."
+              properties:
+                id:
+                  type: string
+                  description: The supervisor's employee id
+                  example: "9c4d5145-7622-4384-8903-fae83500d736"
+                first_name:
+                  type: string
+                  example: "Max"
+                name:
+                  type: string
+                  example: "Mustermann"
+                employee_number:
+                  type: string
+                  example: "001"
+            buddy:
+              type: [object, "null"]
+              description: "The buddy/mentor. `employee_number` only if the key may see it."
+              properties:
+                id:
+                  type: string
+                  description: The buddy's employee id
+                  example: "7f123456-7890-1234-5678-9abcdef01234"
+                first_name:
+                  type: string
+                  example: "Anna"
+                name:
+                  type: string
+                  example: "Schmidt"
+                employee_number:
+                  type: string
+                  example: "042"
+            division:
+              type: [object, "null"]
+              description: "The division/department the employee belongs to"
+              properties:
+                id:
+                  type: string
+                  example: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+                name:
+                  type: string
+                  example: "Marketing"
+            sub_company:
+              type: [object, "null"]
+              description: "The sub-company the employee belongs to"
+              properties:
+                id:
+                  type: string
+                  example: "ab123456-7890-1234-5678-9abcdef01234"
+                name:
+                  type: string
+                  example: "Tajo GmbH"
+            work_site:
+              type: [object, "null"]
+              description: "The work site/location of the employee"
+              properties:
+                id:
+                  type: string
+                  example: "cd567890-1234-5678-9abc-def012345678"
+                name:
+                  type: string
+                  example: "Berlin Office"
+            units:
+              type: array
+              description: "All organizational units the employee is a member of"
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    example: "ef901234-5678-9abc-def0-123456789012"
+                  name:
+                    type: string
+                    example: "Product Development"
+            custom_attributes:
+              type: object
+              description: "The company's custom fields the key may see, by key, with value, type and (German) name. The available keys can be retrieved through the CustomAttributes endpoint."
+              additionalProperties:
+                type: object
+                properties:
+                  value: {}
+                  type:
+                    type: string
+                  name:
+                    type: string
+              example:
+                custom_66b45c:
+                  value: "emmy@example.com"
+                  type: "string"
+                  name: "E-Mail (privat)"
+
+    EmployeeFields:
       type: object
+      description: The talent's own fields, as returned and as written
       properties:
-        id:
-          type: string
-          example: "f8bbe977-47df-4191-853d-5a1a8001f76c"
-          readOnly: true
         name:
           type: string
-          description: The last name of the employee
-          example: Tom
+          description: The last name
+          example: Agostini
         first_name:
           type: string
-          description: The first name of the employee
-          example: Meier
-        employee_number:
-          type: string
-          description: The first name of the employee
-          example: "115"
+          example: Emmy
+        preferred_name:
+          type: [string, "null"]
+        academic_title:
+          type: [string, "null"]
+        salutation:
+          type: [string, "null"]
         job_title:
-          type: string
-          description: The job title of the employee
+          type: [string, "null"]
           example: Marketing Specialist
         email:
-          type: string
+          type: [string, "null"]
           format: email
-          description: The business email of the employee
-          example: tom.meier@example.com
+          description: The business email
+          example: emmy.agostini@example.com
+        employee_number:
+          type: [string, "null"]
+          description: The employee (personnel) number, unique in the company
+          example: "015"
         sex:
-          type: string
-          enum: [male, female, diverse]
-          description: The gender of the employee
+          type: [string, "null"]
           example: female
         birthday:
-          type: string
+          type: [string, "null"]
           format: date
-          description: The date of birth of the employee
-          example: "1986-06-25"
+        birth_name:
+          type: [string, "null"]
+        birthplace:
+          type: [string, "null"]
         marital_status:
-          type: string
-          enum: [single, married, divorced, widowed, registered_civil_partnership, registered_partne_deceased, registered_civil_partnership_annulled]
-          description: The marital status of the employee
+          type: [string, "null"]
           example: married
         nationality:
-          type: string
-          description: The nationality of the employee
-          example: "German"
+          type: [string, "null"]
         tax_number:
-          type: string
-          description: The tax identification number of the employee
-          example: "123456789"
+          type: [string, "null"]
+          description: The tax identification number
+        child_allowance:
+          type: [string, number, "null"]
+          description: Child allowances (Kinderfreibeträge). Returned as text, e.g. `"1.5"`; send a number or text (a decimal comma works too).
+        single_parent:
+          type: boolean
+        social_security_number:
+          type: [string, "null"]
+        health_insurance_name:
+          type: [string, "null"]
+        health_insurance_kind:
+          type: [string, "null"]
+        health_insurance_number:
+          type: [string, "null"]
+        iban:
+          type: [string, "null"]
+        bic:
+          type: [string, "null"]
+        bank_account_holder:
+          type: [string, "null"]
+        drivers_licence:
+          type: [string, "null"]
+        disability_status:
+          type: [string, "null"]
+        disability_degree:
+          type: [integer, "null"]
+        disability_since:
+          type: [string, "null"]
+          format: date
+        disability_until:
+          type: [string, "null"]
+          format: date
+          description: Not before `disability_since`
+        other_employment_since:
+          type: [string, "null"]
+          format: date
         starts_on:
-          type: string
+          type: [string, "null"]
           format: date
           description: The contract start date
           example: "2025-09-01"
         first_day_on:
-          type: string
+          type: [string, "null"]
           format: date
           description: The first working day
-          example: "2025-09-01"
+        leaves_on:
+          type: [string, "null"]
+          format: date
+          description: The contract end date
+        last_day_on:
+          type: [string, "null"]
+          format: date
+          description: The last working day
         probation_period:
-          type: integer
+          type: [integer, "null"]
           description: The probation period in months
-          example: 3
         notice_period:
-          type: integer
-          description: The notice period in months
-          example: 4
+          type: [integer, "null"]
+          description: The notice period, in `notice_period_unit`
+        notice_period_unit:
+          type: [string, "null"]
+          enum: [weeks, months, null]
+        notice_extension_for_employee:
+          type: boolean
+          description: Whether longer statutory notice periods also apply to the employee
+        notice_received_on:
+          type: [string, "null"]
+          format: date
+        exit_time:
+          type: [string, "null"]
+        exit_reason:
+          type: [string, "null"]
+        employment:
+          type: [string, "null"]
+          description: The kind of employment, e.g. `full_time`
+          example: full_time
         weekly_hours:
-          type: number
-          description: The weekly working hours
-          example: 40
+          type: [string, number, "null"]
+          description: Returned as text, e.g. `"40.0"`; send a number or text (a decimal comma works too).
+          example: "40.0"
         vacation_days:
-          type: integer
-          description: The number of vacation days per year
+          type: [integer, "null"]
+          description: Vacation days per year
           example: 30
+        phone_number:
+          type: [string, "null"]
+        private_phone_number:
+          type: [string, "null"]
+        private_email:
+          type: [string, "null"]
+        emergency_contact_name:
+          type: [string, "null"]
+        emergency_contact_phone_number:
+          type: [string, "null"]
+        emergency_contact_relationship:
+          type: [string, "null"]
+        street:
+          type: [string, "null"]
+        additional_address_line:
+          type: [string, "null"]
+        zip_code:
+          type: [string, "null"]
+        city:
+          type: [string, "null"]
+        country:
+          type: [string, "null"]
         stage:
           type: string
           enum: [hiree, rookie, employee, leaver, alumni]
-          description: "The current stage of the employee in the company"
-          example: "employee"
-        employment:
+          description: The talent's stage in the company
+          example: employee
+
+    EmployeeInput:
+      description: |
+        The body of `POST /employees` and `PATCH /employees/{id}`: the talent's fields, flat and not wrapped. Send only the fields you want to set. The key needs the edit right for each of them.
+      allOf:
+        - $ref: '#/components/schemas/EmployeeFields'
+        - type: object
+          properties:
+            supervisor_id:
+              type: [string, "null"]
+              format: uuid
+              description: The supervisor's employee id, a talent the key sees
+            buddy_id:
+              type: [string, "null"]
+              format: uuid
+              description: The buddy's employee id, a talent the key sees
+            sub_company_id:
+              type: string
+              format: uuid
+              description: A sub company whose talents the key sees completely. Can't be cleared.
+            work_site_id:
+              type: [string, "null"]
+              format: uuid
+              description: A work site of the talent's sub company
+            division_id:
+              type: [string, "null"]
+              format: uuid
+            custom_attributes:
+              type: object
+              description: Custom field values by key. Only the keys sent are changed.
+              additionalProperties: true
+              example:
+                custom_66b45c: "emmy@example.com"
+
+    ScheduledEmployeeChange:
+      type: object
+      description: A change planned for a later day. The talent stays as it is until then.
+      properties:
+        scheduled:
+          type: boolean
+          enum: [true]
+        applies_on:
           type: string
-          description: "The employment status/type of the employee"
-          example: "full_time"
-        supervisor:
-          type: object
-          nullable: true
-          description: "The supervisor of the employee"
-          properties:
-            id:
-              type: string
-              example: "9c4d5145-7622-4384-8903-fae83500d736"
-            first_name:
-              type: string
-              example: "Max"
-            name:
-              type: string
-              example: "Mustermann"
-            employee_number:
-              type: string
-              example: "001"
-        buddy:
-          type: object
-          nullable: true
-          description: "The buddy/mentor assigned to the employee"
-          properties:
-            id:
-              type: string
-              example: "7f123456-7890-1234-5678-9abcdef01234"
-            first_name:
-              type: string
-              example: "Anna"
-            name:
-              type: string
-              example: "Schmidt"
-            employee_number:
-              type: string
-              example: "042"
-        division:
-          type: object
-          nullable: true
-          description: "The division/department the employee belongs to"
-          properties:
-            id:
-              type: string
-              example: "da7c778a-a444-4308-adfe-8b1c5de25f07"
-            name:
-              type: string
-              example: "Marketing"
-        sub_company:
-          type: object
-          nullable: true
-          description: "The sub-company the employee belongs to"
-          properties:
-            id:
-              type: string
-              example: "ab123456-7890-1234-5678-9abcdef01234"
-            name:
-              type: string
-              example: "Tajo GmbH"
-        work_site:
-          type: object
-          nullable: true
-          description: "The work site/location of the employee"
-          properties:
-            id:
-              type: string
-              example: "cd567890-1234-5678-9abc-def012345678"
-            name:
-              type: string
-              example: "Berlin Office"
-        units:
+          format: date
+        changes:
           type: array
-          description: "All organizational units the employee is a member of"
           items:
             type: object
             properties:
-              id:
+              field:
                 type: string
-                example: "ef901234-5678-9abc-def0-123456789012"
-              name:
-                type: string
-                example: "Product Development"
-        custom_attributes:
-          type: object
-          description: "These are additional attributes that are identified with a key. The available keys can be retrieved through the CustomAttributes endpoint."
-          example: {"custom_1234": "foobar"}
-
-    EmployeeCreate:
-      type: object
-      required:
-        - name
-        - first_name
-      properties:
-        name:
-          type: string
-          example: "Agostini"
-        first_name:
-          type: string
-          example: "Emmy"
+                description: The field, or the key of a custom field
+              value:
+                type: [string, "null"]
+                description: The new value, as text
 
     EmployeeInstruction:
       type: object
@@ -1704,9 +4504,8 @@ components:
           description: Current compliance status of the employee's instruction assignment. `outdated` means the employee's recorded training is not for the instruction's current revision.
           example: "active"
         expires_on:
-          type: string
+          type: [string, "null"]
           format: date
-          nullable: true
           description: The expiration date of the instruction
           example: "2026-12-31"
         created_at:
@@ -1731,8 +4530,7 @@ components:
               type: string
               example: "Brandschutzunterweisung"
             key:
-              type: string
-              nullable: true
+              type: [string, "null"]
               description: Unique key for the instruction
               example: "BS-001"
             kind:
@@ -1759,11 +4557,14 @@ components:
           description: Current compliance status of the employee's qualification assignment
           example: "active"
         expires_on:
-          type: string
+          type: [string, "null"]
           format: date
-          nullable: true
           description: Current expiry date of the employee's qualification assignment
           example: "2026-12-31"
+        archived_at:
+          type: [string, "null"]
+          format: date-time
+          description: When the qualification was archived on the talent's profile, `null` while it is current
         created_at:
           type: string
           format: date-time
@@ -1786,8 +4587,7 @@ components:
               type: string
               example: "First Aider"
             description:
-              type: string
-              nullable: true
+              type: [string, "null"]
               example: "Certified first aid training"
 
     EmployeeSkill:
@@ -1824,10 +4624,6 @@ components:
               type: string
               example: "German"
 
-    EmployeeUpdate:
-      allOf:
-        - $ref: "#/components/schemas/Employee"
-
     Error:
       type: object
       properties:
@@ -1857,13 +4653,11 @@ components:
           description: Instruction name
           example: "Fire safety briefing"
         key:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Company-unique instruction key, if configured
           example: "BS-001"
         description:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Instruction description
         kind:
           type: string
@@ -1871,19 +4665,16 @@ components:
           description: Instruction type
           example: "work_instruction"
         renewal_required:
-          type: boolean
-          nullable: true
+          type: [boolean, "null"]
           description: Whether the instruction requires renewal
           example: true
         renewal_period_months:
-          type: integer
-          nullable: true
+          type: [integer, "null"]
           description: Renewal interval in months
           example: 12
         archived_at:
-          type: string
+          type: [string, "null"]
           format: date-time
-          nullable: true
           description: When the instruction was archived; null when it is active
         created_at:
           type: string
@@ -1915,8 +4706,7 @@ components:
           description: The full name of the employee
           example: "Matthias Prinz"
         employee_number:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: The employee number
           example: "001"
         status:
@@ -1925,9 +4715,8 @@ components:
           description: Current compliance status of this employee's instruction assignment. `outdated` means the employee's recorded training is not for the instruction's current revision.
           example: "active"
         expires_on:
-          type: string
+          type: [string, "null"]
           format: date
-          nullable: true
           description: The expiration date of the instruction for this employee
           example: "2026-12-31"
         created_at:
@@ -2070,8 +4859,7 @@ components:
               description: Candidate's email address
               example: "franz@example.com"
             phone:
-              type: string
-              nullable: true
+              type: [string, "null"]
               description: Candidate's phone number (null if not provided)
               example: null
             accepted_job_pool_at:
@@ -2112,14 +4900,12 @@ components:
           description: A unique code that can be displayed. For referencing and receiving job postings through the API, use :id instead
           example: "3AFA41"
         starts_on:
-          type: string
+          type: [string, "null"]
           format: date
-          nullable: true
           description: Planned start date for the position. If empty, the position is available immediately.
           example: "2025-10-01"
         location:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: A free text work location. Kept for compatibility; use `locations`, which also covers this value when no work site is chosen.
           example: "St.Wendel"
         schedule:
@@ -2131,13 +4917,11 @@ components:
           description: Work arrangement type
           enum: ["on_site", "hybrid", "remote"]
         custom_division:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Public name of the department. This may differ from the internal division name.
           example: "Marketing & Kommunikation"
         description:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: |
             The whole job ad as plain HTML (headings, paragraphs, lists, links, no styling). With the Tajo career site
             it holds the sections the career site shows on every job page (e.g. "About us", benefits, application
@@ -2145,14 +4929,12 @@ components:
             for this job. Without the career site it is the same as `body`.
           example: "<h2>About us</h2>\n<p>We are a family business.</p>\n<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
         body:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Only the text written for this job, as plain HTML, e.g. for job boards that add their own company profile.
           example: "<h2>Your tasks</h2><ul><li>Marketing campaigns</li></ul>"
         valid_through:
-          type: string
+          type: [string, "null"]
           format: date
-          nullable: true
           deprecated: true
           description: Always null. Job ads no longer have an end date; a job is listed while it is live. Kept so existing integrations don't break.
           example: null
@@ -2176,37 +4958,29 @@ components:
             type: object
             properties:
               id:
-                type: string
-                nullable: true
+                type: [string, "null"]
               name:
                 type: string
               sub_company:
-                type: object
-                nullable: true
+                type: [object, "null"]
                 properties:
                   id:
                     type: string
                   name:
                     type: string
               address:
-                type: object
-                nullable: true
+                type: [object, "null"]
                 properties:
                   street:
-                    type: string
-                    nullable: true
+                    type: [string, "null"]
                   zip_code:
-                    type: string
-                    nullable: true
+                    type: [string, "null"]
                   city:
-                    type: string
-                    nullable: true
+                    type: [string, "null"]
                   state:
-                    type: string
-                    nullable: true
+                    type: [string, "null"]
                   country_code:
-                    type: string
-                    nullable: true
+                    type: [string, "null"]
                     description: ISO 3166-1 alpha-2
         sub_companies:
           type: array
@@ -2219,16 +4993,13 @@ components:
               name:
                 type: string
         salary:
-          type: object
-          nullable: true
+          type: [object, "null"]
           description: The salary range in euros. Null when no salary is given; `min` or `max` alone may be null.
           properties:
             min:
-              type: number
-              nullable: true
+              type: [number, "null"]
             max:
-              type: number
-              nullable: true
+              type: [number, "null"]
             currency:
               type: string
               enum: ["EUR"]
@@ -2236,22 +5007,17 @@ components:
               type: string
               enum: ["hour", "month", "year"]
         contact:
-          type: object
-          nullable: true
+          type: [object, "null"]
           description: The contact person for applicants, the job's own or else the default of the career site. Null when none is set.
           properties:
             name:
-              type: string
-              nullable: true
+              type: [string, "null"]
             role:
-              type: string
-              nullable: true
+              type: [string, "null"]
             email:
-              type: string
-              nullable: true
+              type: [string, "null"]
             phone:
-              type: string
-              nullable: true
+              type: [string, "null"]
         application_forms:
           type: array
           description: The ways to apply, the first one being the main one. Applications sent through `POST /career/job_applications` don't need a form.
@@ -2267,16 +5033,13 @@ components:
                 description: The text for the apply button
                 example: "Jetzt bewerben"
               apply_url:
-                type: string
-                nullable: true
+                type: [string, "null"]
                 description: The form on the Tajo career site, on the company's own domain when it has one (e.g. https://karriere.musterfirma.de/jobs/…). Null while the career site is not published.
         header_image_url:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: The job's title image (landscape, up to 1920 px). Null without an image or while the career site is not published.
         career_site_url:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: The job's page on the Tajo career site, on the company's own domain when it has one. Null while the career site is not published.
 
     PaginationMeta:
@@ -2317,8 +5080,7 @@ components:
           description: Qualification name
           example: "First Aider"
         description:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: Qualification description
           example: "Certified first aid training"
         renewal_required:
@@ -2359,8 +5121,7 @@ components:
           description: The full name of the employee
           example: "Emmy Agostini"
         employee_number:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: The employee number
           example: "015"
         level:
@@ -2373,9 +5134,8 @@ components:
           description: The current status of the qualification for this employee
           example: "active"
         expires_on:
-          type: string
+          type: [string, "null"]
           format: date
-          nullable: true
           description: The expiration date of the qualification for this employee
           example: "2026-12-31"
         created_at:
@@ -2451,8 +5211,7 @@ components:
               type: string
               example: "Emmy Agostini"
             employee_number:
-              type: string
-              nullable: true
+              type: [string, "null"]
               example: "015"
 
     SubCompany:
@@ -2495,13 +5254,11 @@ components:
           description: The name of the organizational unit
           example: "Product Development"
         description:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: A description of the unit's purpose
           example: "Main product development unit"
         sub_company:
-          type: object
-          nullable: true
+          type: [object, "null"]
           description: The sub company this unit belongs to
           properties:
             id:
@@ -2511,8 +5268,7 @@ components:
               type: string
               example: "Tajo GmbH"
         parent:
-          type: object
-          nullable: true
+          type: [object, "null"]
           description: The parent unit (for hierarchical structures)
           properties:
             id:
@@ -2547,13 +5303,11 @@ components:
           description: The name of the work site
           example: "Berlin Office"
         code:
-          type: string
-          nullable: true
+          type: [string, "null"]
           description: An optional code for the work site
           example: "BER-001"
         sub_company:
-          type: object
-          nullable: true
+          type: [object, "null"]
           description: The sub company this work site belongs to
           properties:
             id:
@@ -2573,22 +5327,455 @@ components:
           description: When the work site was last updated
           example: "2024-03-20T14:22:00.000+01:00"
 
+    CostCenter:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        key:
+          type: string
+          description: The cost center number, unique within the sub company
+        name:
+          type: string
+        sub_company_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    EmployeeCostCenter:
+      type: object
+      description: A share of a talent's costs on a cost center for a period
+      properties:
+        id:
+          type: string
+          format: uuid
+        cost_center_id:
+          type: string
+          format: uuid
+        key:
+          type: string
+          description: The cost center's key
+        name:
+          type: string
+          description: The cost center's name
+        allocation_percentage:
+          type: string
+          description: The share in percent, as text (e.g. `"70.0"`)
+        primary:
+          type: boolean
+        valid_from:
+          type: string
+          format: date
+        valid_until:
+          type: [string, "null"]
+          format: date
+        active:
+          type: boolean
+          description: Whether the assignment is part of the current split
+
+    DocumentGroup:
+      type: object
+      description: A company-wide folder of the personnel file
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        visible_to_employee:
+          type: boolean
+          description: Whether the talent sees the folder in Tajo
+        payroll_records:
+          type: boolean
+          description: Whether the folder holds payroll records
+
+    Document:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        expires_on:
+          type: [string, "null"]
+          format: date
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        filename:
+          type: string
+        content_type:
+          type: string
+        byte_size:
+          type: integer
+        document_group:
+          type: object
+          description: The folder
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            individual:
+              type: boolean
+              description: "`true` for a folder of this talent only, `false` for a company-wide folder"
+        file_url:
+          type: string
+          format: uri
+          description: The API endpoint that downloads the file (`GET /employees/{id}/documents/{document_id}/file`). Send the access key with it.
+
+    AbsenceType:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        category:
+          type: string
+          enum: [vacation, sickness, child_sickness, special_leave, educational_leave, compensatory_time, unpaid_leave, medical_appointment, business_trip, homeoffice, parental_leave, maternity_protection, care_leave, rehabilitation, sabbatical, custom]
+        duration_unit:
+          type: string
+          enum: [days, hours, mixed]
+        requires_approval:
+          type: boolean
+        sensitive:
+          type: boolean
+          description: Sickness and similar types. Absences of these types only show their type to keys with „Sensible Arten mit Namen sehen“.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Absence:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [reported, requested, approved, rejected, cancelled]
+          description: "`reported` for absences that are reported rather than requested, e.g. sickness"
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+        day_portion:
+          type: string
+          enum: [full, first_half, second_half]
+        duration_minutes:
+          type: [integer, "null"]
+          description: For absences in hours
+        working_days:
+          type: integer
+        requested_at:
+          type: [string, "null"]
+          format: date-time
+        decided_at:
+          type: [string, "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        absence_type:
+          type: [object, "null"]
+          description: "`null` for sensitive types unless the key may see them by name"
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            category:
+              type: string
+
+    AbsenceBalances:
+      type: object
+      properties:
+        absence_account_type:
+          type: object
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+            unit:
+              type: string
+              enum: [days, hours]
+              description: The unit of all values
+        year:
+          type: integer
+        balances:
+          type: array
+          items:
+            type: object
+            properties:
+              employee_id:
+                type: string
+                format: uuid
+              entitlement:
+                type: [number, "null"]
+                description: Granted entitlement including the carryover from the previous year
+              taken:
+                type: [number, "null"]
+              booked:
+                type: [number, "null"]
+                description: Planned and requested, not yet taken
+              balance:
+                type: [number, "null"]
+                description: What remains
+
+    WebhookSubscription:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        url:
+          type: string
+          format: uri
+        events:
+          type: array
+          items:
+            type: string
+        active:
+          type: boolean
+          description: "`false` after failed deliveries switched it off, or when the key was revoked"
+        disabled_at:
+          type: [string, "null"]
+          format: date-time
+          description: When failed deliveries switched it off
+        disabled_reason:
+          type: [string, "null"]
+          description: Why it was switched off (German)
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    WebhookDelivery:
+      type: object
+      description: One event sent to one subscription, with its attempts
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Sent as the `Tajo-Delivery` header
+        event_name:
+          type: string
+        event_id:
+          type: string
+          description: The `id` in the payload
+        status:
+          type: string
+          enum: [pending, delivered, failed]
+          description: "`pending` while attempts are left, `failed` after the last one"
+        attempts:
+          type: integer
+        response_status:
+          type: [integer, "null"]
+          description: The HTTP status of the last attempt, `null` if there was no answer
+        last_error:
+          type: [string, "null"]
+        next_attempt_at:
+          type: [string, "null"]
+          format: date-time
+        delivered_at:
+          type: [string, "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    ValidationError:
+      type: object
+      properties:
+        errors:
+          type: object
+          properties:
+            status:
+              type: string
+              example: "422"
+            title:
+              type: string
+              example: "Unprocessable Entity"
+            details:
+              type: string
+              description: All messages in one sentence
+            fields:
+              type: object
+              description: The messages (German) per field of the request. Custom fields are named `custom_attributes.<key>`, errors not tied to one field `base`.
+              additionalProperties:
+                type: array
+                items:
+                  type: string
+
+    WebhookPayload:
+      type: object
+      description: The body of every webhook request
+      required:
+        - id
+        - event
+        - occurred_at
+        - data
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The event's id. The same in every delivery of this event; use it to recognise duplicates.
+        event:
+          type: string
+          description: The event name, also sent as `Tajo-Event`
+        occurred_at:
+          type: string
+          format: date-time
+        data:
+          type: object
+          description: Ids and facts of the event, see each event
+
+    TalentEventData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+
+    TalentUpdatedData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        fields:
+          type: array
+          description: The changed fields the key may see, named as in the API (custom fields by key). References are named like `sub_company_id`.
+          items:
+            type: string
+
+    TalentStageChangedData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        from:
+          type: string
+          enum: [hiree, rookie, employee, leaver, alumni]
+        to:
+          type: string
+          enum: [hiree, rookie, employee, leaver, alumni]
+
+    AbsenceEventData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        absence_id:
+          type: string
+          format: uuid
+        absence_type_id:
+          type: [string, "null"]
+          format: uuid
+          description: "`null` for sensitive types unless the key may see them by name"
+        starts_on:
+          type: string
+          format: date
+        ends_on:
+          type: string
+          format: date
+
+    BoardingEventData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        boarding_id:
+          type: string
+          format: uuid
+        stage:
+          type: string
+          enum: [recruiting, preboarding, onboarding, offboarding]
+
+    QualificationEventData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        employee_qualification_id:
+          type: string
+          format: uuid
+          description: The talent's qualification assignment, as `id` in `GET /employees/{id}/qualifications`
+        qualification_id:
+          type: string
+          format: uuid
+          description: The qualification in the catalog
+        expires_on:
+          type: [string, "null"]
+          format: date
+
   securitySchemes:
     BearerAuth:
       type: http
       scheme: bearer
   responses:
+    WebhookReceived:
+      description: Any `2xx` status within 10 seconds counts as delivered; the body is ignored. Anything else, a redirect or no answer is retried, see Webhooks.
     "400":
-      description: The request body could not be read, e.g. malformed JSON
+      description: The request body could not be read, e.g. malformed JSON, or a parameter is invalid
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-          example:
-            errors:
-              status: "400"
-              title: "Bad Request"
-              details: "The request body could not be read. Please send valid JSON with the header Content-Type: application/json, or multipart/form-data."
+          examples:
+            body:
+              summary: Unreadable body
+              value:
+                errors:
+                  status: "400"
+                  title: "Bad Request"
+                  details: "The request body could not be read. Please send valid JSON with the header Content-Type: application/json, or multipart/form-data."
+            parameter:
+              summary: Invalid parameter
+              value:
+                errors:
+                  status: "400"
+                  title: "Bad Request"
+                  details: "updated_since must be an ISO 8601 time, e.g. 2026-11-30T08:00:00Z"
+            hidden_field:
+              summary: Filter by a field the key may not see
+              value:
+                errors:
+                  status: "400"
+                  title: "Bad Request"
+                  details: "This API access key can't filter by 'nationality'."
     "401":
       description: The access key is missing, unknown or revoked
       content:
@@ -2601,16 +5788,55 @@ components:
               title: "Unauthorized"
               details: "The API access key is missing, unknown or revoked. Send it as a Bearer token in the Authorization header."
     "403":
-      description: The access key has no access to this endpoint's area, or the company's Tajo account is suspended
+      description: The access key lacks the right for this endpoint or change (see Access rights), or the company's Tajo account is suspended
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
-          example:
-            errors:
-              status: "403"
-              title: "Forbidden"
-              details: "This API access key has no access to 'career'. Ask the company's Tajo admin for a key with this access."
+          examples:
+            career:
+              summary: Key without the career site
+              value:
+                errors:
+                  status: "403"
+                  title: "Forbidden"
+                  details: "This API access key has no access to 'career'. Ask the company's Tajo admin for a key with this access."
+            personal_data:
+              summary: Key without the right for this data
+              value:
+                errors:
+                  status: "403"
+                  title: "Forbidden"
+                  details: "This API access key has no access to this data. Its team in Tajo needs to see it; ask the company's Tajo admin."
+            edit:
+              summary: Key without the edit right
+              value:
+                errors:
+                  status: "403"
+                  title: "Forbidden"
+                  details: "This API access key may not edit qualifications."
+    "403EmployeeFields":
+      description: |
+        The access key lacks a right: it may not change some of the fields sent (they are listed, nothing was changed), may not see all talents of the sub company, or lacks the right for this endpoint.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            fields:
+              summary: Fields the key may not change
+              value:
+                errors:
+                  status: "403"
+                  title: "Forbidden"
+                  details: "This API access key may not change: iban, bic. Its rights in Tajo decide which fields it may edit."
+            sub_company:
+              summary: Sub company outside the key's rights
+              value:
+                errors:
+                  status: "403"
+                  title: "Forbidden"
+                  details: "Choose a sub_company_id whose talents this API access key may see completely."
     "404":
       description: Not found
       content:
@@ -2622,16 +5848,21 @@ components:
               status: "404"
               title: "Record not found."
     "422":
-      description: Unprocessable entity
+      description: The data can't be saved. Nothing was changed; `fields` holds the messages per field.
       content:
         application/json:
           schema:
-            $ref: '#/components/schemas/Error'
+            $ref: '#/components/schemas/ValidationError'
           example:
             errors:
               status: "422"
               title: "Unprocessable Entity"
-              details: "Name cannot be blank"
+              details: "work_site_id gehört nicht zur Gesellschaft des Talents, foo ist kein Feld, das sich über die API ändern lässt"
+              fields:
+                work_site_id:
+                  - "gehört nicht zur Gesellschaft des Talents"
+                foo:
+                  - "ist kein Feld, das sich über die API ändern lässt"
     "429":
       description: More than 100 requests per minute and endpoint with one access key, or more than 300 from one IP address
       headers:
