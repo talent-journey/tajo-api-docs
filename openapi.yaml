@@ -2776,7 +2776,7 @@ paths:
                   description: Required unless `all_events` is `true`
                   items:
                     type: string
-                    enum: [talent.created, talent.updated, talent.stage_changed, talent.assignment_changed, talent.deleted, absence.requested, absence.reported, absence.approved, absence.rejected, absence.cancelled, absence.changed, boarding.started, boarding.completed, to_do.completed, academy.course_completed, qualification.expiring, qualification.expired, automation.signal]
+                    enum: [talent.created, talent.updated, talent.stage_changed, talent.assignment_changed, talent.deleted, talent.notice_recorded, talent.access_activated, recruiting.hired, absence.requested, absence.reported, absence.approved, absence.rejected, absence.cancelled, absence.changed, boarding.started, boarding.completed, to_do.completed, academy.course_assigned, academy.test_failed, academy.training_request_decided, academy.course_completed, qualification.gained, qualification.expiring, qualification.expired, instruction.expiring, instruction.expired, feedback.conversation_confirmed, asset.handed_over, asset.returned, automation.signal]
             example:
               url: "https://hooks.example.com/tajo"
               events: ["talent.created", "talent.stage_changed"]
@@ -3157,6 +3157,115 @@ webhooks:
         '200':
           $ref: '#/components/responses/WebhookReceived'
 
+  talent.notice_recorded:
+    post:
+      summary: talent.notice_recorded
+      description: |
+        A notice date („Kündigung zugegangen am“) was entered for a talent. `exit_reason` and `leaves_on` are empty when the key may not see these fields.
+
+        Sent for talents the key sees.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/NoticeRecordedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "talent.notice_recorded"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                exit_reason: "resignation"
+                leaves_on: "2027-02-28"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  talent.access_activated:
+    post:
+      summary: talent.access_activated
+      description: |
+        A talent accepted the invitation to Tajo and can now sign in.
+
+        Sent for talents the key sees.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TalentEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "talent.access_activated"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  recruiting.hired:
+    post:
+      summary: recruiting.hired
+      description: |
+        An application was accepted and a talent created from it. The talent also gets `talent.created`.
+
+        Sent for talents the key sees, with the right „Recruiting“.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/HiredData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "recruiting.hired"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                job_application_id: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+                job_posting_id: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
   absence.requested:
     post:
       summary: absence.requested
@@ -3507,6 +3616,120 @@ webhooks:
         '200':
           $ref: '#/components/responses/WebhookReceived'
 
+  academy.course_assigned:
+    post:
+      summary: academy.course_assigned
+      description: |
+        A course of the Academy was assigned to a talent: by hand, by a rule, a learning path or to repeat it. Test runs send nothing.
+
+        Sent for talents the key sees.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/CourseAssignedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "academy.course_assigned"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                enrollment_id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b"
+                course_id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+                due_on: "2027-03-01"
+                mandatory: true
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  academy.test_failed:
+    post:
+      summary: academy.test_failed
+      description: |
+        A talent failed the test of a course in the last attempt allowed.
+
+        Sent for talents the key sees.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/CourseCompletedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "academy.test_failed"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                enrollment_id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b"
+                course_id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  academy.training_request_decided:
+    post:
+      summary: academy.training_request_decided
+      description: |
+        A talent's request for a course was approved or rejected.
+
+        Sent for talents the key sees.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TrainingRequestDecidedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "academy.training_request_decided"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                training_request_id: "6f7a8b9c-0d1e-4f2a-8b3c-4d5e6f7a8b9c"
+                course_id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+                decision: "approved"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
   academy.course_completed:
     post:
       summary: academy.course_completed
@@ -3540,6 +3763,44 @@ webhooks:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
                 enrollment_id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b"
                 course_id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  qualification.gained:
+    post:
+      summary: qualification.gained
+      description: |
+        A talent gained or renewed a qualification.
+
+        Sent for talents the key sees, with the right „Skill Center“.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/QualificationEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "qualification.gained"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                employee_qualification_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+                qualification_id: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
+                expires_on: "2028-01-31"
       responses:
         '200':
           $ref: '#/components/responses/WebhookReceived'
@@ -3616,6 +3877,189 @@ webhooks:
                 employee_qualification_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
                 qualification_id: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
                 expires_on: "2027-01-31"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  instruction.expiring:
+    post:
+      summary: instruction.expiring
+      description: |
+        A talent's safety instruction expires soon, or has to be repeated because of a new revision.
+
+        Sent for talents the key sees, with the right „Skill Center“.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/InstructionEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "instruction.expiring"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                employee_instruction_id: "b2c3d4e5-f6a7-4890-bcde-f12345678901"
+                instruction_id: "c3d4e5f6-a7b8-4901-8def-123456789012"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  instruction.expired:
+    post:
+      summary: instruction.expired
+      description: |
+        A talent's safety instruction expired.
+
+        Sent for talents the key sees, with the right „Skill Center“.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/InstructionEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "instruction.expired"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                employee_instruction_id: "b2c3d4e5-f6a7-4890-bcde-f12345678901"
+                instruction_id: "c3d4e5f6-a7b8-4901-8def-123456789012"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  feedback.conversation_confirmed:
+    post:
+      summary: feedback.conversation_confirmed
+      description: |
+        A feedback conversation was held and confirmed, also automatically after the grace period. Confidential conversations send nothing.
+
+        Sent for talents the key sees, with the right „Feedback“.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/ConversationConfirmedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "feedback.conversation_confirmed"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                conversation_id: "d4e5f6a7-b8c9-4012-9ef0-234567890123"
+                conversation_kind_id: "e5f6a7b8-c9d0-4123-8f01-345678901234"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  asset.handed_over:
+    post:
+      summary: asset.handed_over
+      description: |
+        A talent and the person handing it over confirmed the handover of equipment.
+
+        Sent for talents the key sees, with the right for equipment in the personnel file.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AssetProtocolData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "asset.handed_over"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                employee_asset_protocol_id: "f6a7b8c9-d0e1-4234-9012-456789012345"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  asset.returned:
+    post:
+      summary: asset.returned
+      description: |
+        A talent and the person taking it back confirmed the return of equipment.
+
+        Sent for talents the key sees, with the right for equipment in the personnel file.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AssetProtocolData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "asset.returned"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                employee_asset_protocol_id: "f6a7b8c9-d0e1-4234-9012-456789012345"
       responses:
         '200':
           $ref: '#/components/responses/WebhookReceived'
@@ -6004,6 +6448,106 @@ components:
         course_id:
           type: string
           format: uuid
+
+    NoticeRecordedData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        exit_reason:
+          type: [string, "null"]
+          description: The value of the field „Austrittsgrund“, e.g. `resignation`, `dismissal` or `fixed_term_end`
+        leaves_on:
+          type: [string, "null"]
+          format: date
+
+    HiredData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        job_application_id:
+          type: string
+          format: uuid
+        job_posting_id:
+          type: string
+          format: uuid
+
+    CourseAssignedData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        enrollment_id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        due_on:
+          type: [string, "null"]
+          format: date
+        mandatory:
+          type: boolean
+
+    TrainingRequestDecidedData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        training_request_id:
+          type: string
+          format: uuid
+        course_id:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum: [approved, rejected]
+
+    InstructionEventData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        employee_instruction_id:
+          type: string
+          format: uuid
+          description: The talent's safety instruction assignment
+        instruction_id:
+          type: string
+          format: uuid
+          description: The safety instruction in the catalog
+
+    ConversationConfirmedData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        conversation_kind_id:
+          type: string
+          format: uuid
+          description: The kind of conversation, e.g. probation or annual review
+
+    AssetProtocolData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        employee_asset_protocol_id:
+          type: string
+          format: uuid
+          description: The handover or return protocol
 
     AutomationSignalData:
       type: object
