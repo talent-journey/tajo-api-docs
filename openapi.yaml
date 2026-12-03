@@ -144,7 +144,7 @@ info:
 
     And now, let's build something beautiful ✨
 
-    # 📕 Pagination
+    # Pagination
     Tajo uses a simple offset pagination pattern, which is based on page numbers and limits.
     Whenever you make a request to a list endpoint, you get handy pagination information in the `meta` object in addition
     to the actual `data`.
@@ -178,7 +178,7 @@ info:
     }
     ```
 
-    # 🔄 Fetching changes only
+    # Fetching changes only
     Every paginated list endpoint (except the webhook subscriptions and their deliveries) takes **updated_since**, an ISO 8601 time (e.g. `2026-11-30T08:00:00Z`), and then only
     returns records changed at or after that time. Use it to keep another system in sync without fetching
     everything again. A value that isn't an ISO 8601 time is answered with `400 Bad Request`.
@@ -189,7 +189,7 @@ info:
 
     Deleted records don't appear in lists. To learn about deletions and other events as they happen, use webhooks.
 
-    # 🔒 Authentication
+    # Authentication
     Tajo uses API Access Keys to authenticate requests to the API.
 
     ## Creating an API Access Key
@@ -266,7 +266,7 @@ info:
 
     A missing, unknown or revoked access key is answered with `401 Unauthorized`.
 
-    # ✏️ Writing
+    # Writing
     Changes through the API go the same way as changes in Tajo: the same rules, validations, change history and
     notifications. `POST` creates, `PATCH` changes only the fields sent, `PUT` replaces a whole list (a talent's cost
     centers), `DELETE` exists only where Tajo lets you remove something.
@@ -275,7 +275,7 @@ info:
     body is the record itself, not wrapped in an object, e.g. `{ "city": "Köln" }`. Changes to talents appear in
     their change history and in the payroll change report as „API: <name of the key>“.
 
-    # ⚠️ Errors and limits
+    # Errors and limits
     Errors use the HTTP status code and a JSON body with an `errors` object:
 
     ```
@@ -315,7 +315,7 @@ info:
 
     Creating a job application answers validation errors with `422` and a format of its own, see the endpoint.
 
-    # 🔔 Webhooks
+    # Webhooks
     Webhooks tell another system right away when something happens in Tajo, e.g. a talent is created, leaves or
     reports sick. Tajo sends a signed `POST` request to an HTTPS address of yours. Webhooks belong to an access key
     with personal data; a key has at most 10. Create them with `POST /webhook_subscriptions` or in Tajo on the key
