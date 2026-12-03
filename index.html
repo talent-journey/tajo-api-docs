@@ -9,50 +9,138 @@
   <link rel="icon" href="logo.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;600;700&display=swap" rel="stylesheet">
 </head>
 
 <body>
+  <!-- Tajo's header bar, as in the app -->
+  <header class="tajo-header">
+    <div class="tajo-header__bar">
+      <a href="https://tajo.pro" class="tajo-header__logo"><img src="logo-white.svg" alt="Tajo"></a>
+      <span class="tajo-header__title">API Reference</span>
+    </div>
+  </header>
+  <style>
+    /* Covers the strip above and around the bar in the page's own background, so content doesn't show through while scrolling */
+    .tajo-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      height: 80px;
+      padding: 12px 16px 0;
+      box-sizing: border-box;
+      background: inherit;
+    }
+    .tajo-header__bar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      height: 56px;
+      padding: 0 12px;
+      box-sizing: border-box;
+      border-radius: 8px;
+      background: linear-gradient(to right, #CB6A02, #CC3400);
+      box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+      font-family: 'Rubik', system-ui, sans-serif;
+    }
+    .tajo-header__logo { display: flex; }
+    .tajo-header__logo img { height: 32px; }
+    .tajo-header__title {
+      padding-left: 14px;
+      border-left: 1px solid rgb(255 255 255 / 0.4);
+      color: #fff;
+      font-size: 15px;
+      font-weight: 600;
+    }
+  </style>
   <div id="app"></div>
 
   <!-- Pinned on purpose: an unpinned "latest" broke the Redoc page when Redoc 3 came out -->
   <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.76.4/dist/browser/standalone.js"></script>
   <script>
-    // Tajo's colors (ocean as accent, stone as neutrals) and font
+    // Tajo's app look: orange header bar, stone page with white cards, neutral navigation,
+    // ocean for links and accents, Rubik in Tajo's three weights
     const customCss = `
+      :root {
+        --scalar-custom-header-height: 80px;
+        --scalar-font: 'Rubik', system-ui, sans-serif;
+        --scalar-font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        --scalar-regular: 400;
+        --scalar-semibold: 600;
+        --scalar-bold: 700;
+        --scalar-font-normal: 400;
+        --scalar-font-medium: 600;
+        --scalar-font-bold: 700;
+        --scalar-radius: 6px;
+        --scalar-radius-lg: 12px;
+        --scalar-radius-xl: 12px;
+      }
       .light-mode {
-        --scalar-color-accent: oklch(55% 0.11 265);
-        --scalar-background-accent: oklch(97% 0.01 265);
         --scalar-color-1: #1c1917;
         --scalar-color-2: #57534e;
         --scalar-color-3: #78716c;
-        --scalar-background-1: #ffffff;
-        --scalar-background-2: #fafaf9;
-        --scalar-background-3: #f5f5f4;
+        --scalar-color-accent: oklch(60% 0.11 265);
+        --scalar-background-accent: oklch(97% 0.01 265);
+        --scalar-link-color: oklch(60% 0.11 265);
+        --scalar-link-color-hover: oklch(50% 0.09 265);
+        --scalar-background-1: #f5f5f4;
+        --scalar-background-2: #ffffff;
+        --scalar-background-3: #e7e5e4;
         --scalar-border-color: #e7e5e4;
-        --scalar-sidebar-background-1: #fafaf9;
-        --scalar-sidebar-item-active-background: oklch(94% 0.02 265);
-        --scalar-sidebar-color-active: oklch(45% 0.09 265);
+        --scalar-sidebar-background-1: #ffffff;
+        --scalar-sidebar-color-1: #000000;
+        --scalar-sidebar-color-2: #525252;
+        --scalar-sidebar-border-color: #e7e5e4;
+        --scalar-sidebar-item-hover-background: #f5f5f5;
+        --scalar-sidebar-item-hover-color: #000000;
+        --scalar-sidebar-item-active-background: #f5f5f5;
+        --scalar-sidebar-color-active: #000000;
+        --scalar-sidebar-indent-border: #e7e5e4;
+        --scalar-sidebar-indent-border-active: oklch(66.03% 0.2505 56.82);
+        --scalar-sidebar-search-background: #ffffff;
+        --scalar-sidebar-search-border-color: #d4d4d4;
+        --scalar-sidebar-search-color: #78716c;
       }
       .dark-mode {
-        --scalar-color-accent: oklch(72% 0.11 265);
+        --scalar-color-accent: oklch(72% 0.1 265);
         --scalar-background-accent: oklch(30% 0.04 265);
+        --scalar-link-color: oklch(72% 0.1 265);
+        --scalar-link-color-hover: oklch(78% 0.08 265);
         --scalar-background-1: #1c1917;
         --scalar-background-2: #292524;
         --scalar-background-3: #44403c;
         --scalar-border-color: #44403c;
-        --scalar-sidebar-background-1: #1c1917;
+        --scalar-sidebar-background-1: #292524;
+        --scalar-sidebar-item-active-background: #44403c;
+        --scalar-sidebar-item-hover-background: #44403c;
+        --scalar-sidebar-indent-border-active: oklch(70% 0.18 56);
       }
-      /* Logo above the search: black in light mode, white in dark mode */
-      .t-doc__sidebar::before {
-        content: "";
-        display: block;
-        height: 28px;
-        margin: 18px 16px 6px;
-        background: url("logo.svg") left center / contain no-repeat;
+      /* The page around the header bar is the same stone grey as the content */
+      body { margin: 0; background: var(--scalar-background-1); }
+      /* As in the app, the white navigation runs up behind the header bar */
+      @media (min-width: 1000px) {
+        body {
+          background: linear-gradient(to right,
+            var(--scalar-sidebar-background-1) 287px,
+            var(--scalar-border-color) 287px 288px,
+            var(--scalar-background-1) 288px);
+        }
       }
-      .dark-mode .t-doc__sidebar::before {
-        background-image: url("logo-white.svg");
+      /* Top-level groups read like the section labels in Tajo's navigation */
+      .t-doc__sidebar > ul > li > div > a .group\\/button-label {
+        text-transform: uppercase;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        color: oklch(70% 0.18 56);
+      }
+      .t-doc__sidebar > ul > li + li { margin-top: 10px; }
+      .section-header-label { font-size: 30px; }
+      /* White content blocks on the grey page, like Tajo's cards */
+      .scalar-card, .scalar-codeblock-pre, .request-card, .response-card {
+        box-shadow: 0 1px 3px rgb(0 0 0 / 0.06);
       }
       /* Line icons in front of the introduction's sections, drawn in the text color */
       :is(
@@ -90,12 +178,6 @@
       }
       a[href="#description/webhooks"] {
         --tajo-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 16.98h-5.99c-1.1 0-1.95.94-2.48 1.9A4 4 0 0 1 2 17c.01-.7.2-1.4.57-2'/%3E%3Cpath d='m6 17 3.13-5.78c.53-.97.1-2.18-.5-3.1a4 4 0 1 1 6.89-4.06'/%3E%3Cpath d='m12 6 3.13 5.73C15.66 12.7 16.9 13 18 13a4 4 0 0 1 0 8'/%3E%3C/svg%3E");
-      }
-      :root {
-        --scalar-font: 'Rubik', system-ui, sans-serif;
-        --scalar-font-code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        --scalar-radius: 8px;
-        --scalar-radius-lg: 12px;
       }
     `
 
