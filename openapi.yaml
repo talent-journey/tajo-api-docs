@@ -2776,7 +2776,7 @@ paths:
                   description: Required unless `all_events` is `true`
                   items:
                     type: string
-                    enum: [talent.created, talent.updated, talent.stage_changed, talent.assignment_changed, talent.deleted, talent.notice_recorded, talent.access_activated, recruiting.hired, absence.requested, absence.reported, absence.approved, absence.rejected, absence.cancelled, absence.changed, boarding.started, boarding.completed, to_do.completed, academy.course_assigned, academy.test_failed, academy.training_request_decided, academy.course_completed, qualification.gained, qualification.expiring, qualification.expired, instruction.expiring, instruction.expired, feedback.conversation_confirmed, asset.handed_over, asset.returned, automation.signal]
+                    enum: [talent.created, talent.updated, talent.stage_changed, talent.assignment_changed, talent.deleted, talent.notice_recorded, talent.access_activated, recruiting.application_received, recruiting.application_moved, recruiting.application_rejected, recruiting.job_published, recruiting.job_archived, recruiting.hired, absence.requested, absence.reported, absence.approved, absence.rejected, absence.cancelled, absence.changed, boarding.started, boarding.completed, to_do.completed, academy.course_assigned, academy.test_failed, academy.training_request_decided, academy.course_completed, qualification.gained, qualification.expiring, qualification.expired, instruction.expiring, instruction.expired, feedback.conversation_confirmed, asset.handed_over, asset.returned, automation.signal]
             example:
               url: "https://hooks.example.com/tajo"
               events: ["talent.created", "talent.stage_changed"]
@@ -3225,6 +3225,188 @@ webhooks:
               occurred_at: "2026-12-03T09:30:12+01:00"
               data:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  recruiting.application_received:
+    post:
+      summary: recruiting.application_received
+      description: |
+        An application was received: through the career site, by email, through the API or entered by hand.
+
+        Sent to keys with the right „Recruiting“. The event has no talent yet and names no applicant data; fetch details in Tajo.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/ApplicationEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "recruiting.application_received"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                job_application_id: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+                job_posting_id: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f"
+                stage_id: "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  recruiting.application_moved:
+    post:
+      summary: recruiting.application_moved
+      description: |
+        An application was moved to another stage, also to a stage of another job.
+
+        Sent to keys with the right „Recruiting“. The event has no talent yet and names no applicant data; fetch details in Tajo.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/ApplicationMovedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "recruiting.application_moved"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                job_application_id: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+                job_posting_id: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f"
+                from_stage_id: "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a"
+                stage_id: "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  recruiting.application_rejected:
+    post:
+      summary: recruiting.application_rejected
+      description: |
+        An application was rejected.
+
+        Sent to keys with the right „Recruiting“. The event has no talent yet and names no applicant data; fetch details in Tajo.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/ApplicationEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "recruiting.application_rejected"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                job_application_id: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+                job_posting_id: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f"
+                stage_id: "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  recruiting.job_published:
+    post:
+      summary: recruiting.job_published
+      description: |
+        A job went online, also after a pause.
+
+        Sent to keys with the right „Recruiting“. The event has no talent yet and names no applicant data; fetch details in Tajo.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/JobPostingEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "recruiting.job_published"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                job_posting_id: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  recruiting.job_archived:
+    post:
+      summary: recruiting.job_archived
+      description: |
+        A job was archived and is no longer online.
+
+        Sent to keys with the right „Recruiting“. The event has no talent yet and names no applicant data; fetch details in Tajo.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/JobPostingEventData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "recruiting.job_archived"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                job_posting_id: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f"
       responses:
         '200':
           $ref: '#/components/responses/WebhookReceived'
@@ -6461,6 +6643,45 @@ components:
         leaves_on:
           type: [string, "null"]
           format: date
+
+    ApplicationEventData:
+      type: object
+      properties:
+        job_application_id:
+          type: string
+          format: uuid
+        job_posting_id:
+          type: string
+          format: uuid
+        stage_id:
+          type: string
+          format: uuid
+          description: The stage the application is in
+
+    ApplicationMovedData:
+      type: object
+      properties:
+        job_application_id:
+          type: string
+          format: uuid
+        job_posting_id:
+          type: string
+          format: uuid
+        from_stage_id:
+          type: string
+          format: uuid
+          description: The stage before
+        stage_id:
+          type: string
+          format: uuid
+          description: The new stage
+
+    JobPostingEventData:
+      type: object
+      properties:
+        job_posting_id:
+          type: string
+          format: uuid
 
     HiredData:
       type: object
