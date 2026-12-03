@@ -2748,7 +2748,7 @@ paths:
       x-tajo-scope: personal_data
       summary: Create a webhook subscription
       description: |
-        Subscribes an HTTPS address to events from `GET /webhook_events`. A key has at most 10 subscriptions.
+        Subscribes an HTTPS address to events from `GET /webhook_events`, or with `all_events: true` to all of them, including events Tajo adds later. A key has at most 10 subscriptions.
 
         **The response is the only one that contains `secret`.** Store it to check the signature of the requests (see Webhooks). Admins can also see it in Tajo on the key.
       tags:
@@ -2761,15 +2761,19 @@ paths:
               type: object
               required:
                 - url
-                - events
               properties:
                 url:
                   type: string
                   format: uri
                   description: An `https://` address, at most 500 characters
+                all_events:
+                  type: boolean
+                  default: false
+                  description: All events, also those Tajo adds later; `events` is then ignored
                 events:
                   type: array
                   minItems: 1
+                  description: Required unless `all_events` is `true`
                   items:
                     type: string
                     enum: [talent.created, talent.updated, talent.stage_changed, talent.assignment_changed, talent.deleted, absence.requested, absence.reported, absence.approved, absence.rejected, absence.cancelled, absence.changed, boarding.started, boarding.completed, to_do.completed, academy.course_completed, qualification.expiring, qualification.expired, automation.signal]
@@ -2792,7 +2796,9 @@ paths:
               example:
                 id: "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
                 url: "https://hooks.example.com/tajo"
+                all_events: false
                 events: ["talent.created", "talent.stage_changed"]
+                paused: false
                 disabled_at: null
                 disabled_reason: null
                 created_at: "2026-12-01T10:00:00.000+01:00"
@@ -2829,7 +2835,7 @@ paths:
       x-tajo-scope: personal_data
       summary: Update a webhook subscription
       description: |
-        Changes the address or the events. `active: true` switches a subscription back on after failed deliveries switched it off: deliveries still waiting are sent again, starting over with the retry schedule. `active: false` switches it off (reason "Über die API ausgeschaltet"); no events reach it until it is switched on again.
+        Changes the address or the events. `active: true` switches a subscription back on after failed deliveries switched it off or it was paused: deliveries still waiting are sent again, starting over with the retry schedule. `active: false` pauses it (`paused: true`, reason "Über die API ausgeschaltet"); events in between are not sent, also not later.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -2844,6 +2850,9 @@ paths:
                 url:
                   type: string
                   format: uri
+                all_events:
+                  type: boolean
+                  description: "`true` subscribes to all events, also those added later; `false` with `events` to a list"
                 events:
                   type: array
                   description: Replaces the subscribed events
@@ -3883,7 +3892,9 @@ components:
       value:
         id: "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
         url: "https://hooks.example.com/tajo"
+        all_events: false
         events: ["talent.created", "talent.stage_changed"]
+        paused: false
         disabled_at: null
         disabled_reason: null
         created_at: "2026-12-01T10:00:00.000+01:00"
@@ -4055,7 +4066,9 @@ components:
         data:
           - id: "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f"
             url: "https://hooks.example.com/tajo"
+            all_events: false
             events: ["talent.created", "talent.stage_changed"]
+            paused: false
             disabled_at: null
             disabled_reason: null
             created_at: "2026-12-01T10:00:00.000+01:00"
@@ -5767,17 +5780,23 @@ components:
         url:
           type: string
           format: uri
+        all_events:
+          type: boolean
+          description: Receives all events, also those Tajo adds later; `events` is then empty
         events:
           type: array
           items:
             type: string
         active:
           type: boolean
-          description: "`false` after failed deliveries switched it off, or when the key was revoked"
+          description: "`false` when paused, after failed deliveries switched it off, or when the key was revoked"
+        paused:
+          type: boolean
+          description: "Switched off on purpose (in Tajo or with `active: false`), not by failed deliveries"
         disabled_at:
           type: [string, "null"]
           format: date-time
-          description: When failed deliveries switched it off
+          description: When it was paused or failed deliveries switched it off
         disabled_reason:
           type: [string, "null"]
           description: Why it was switched off (German)
