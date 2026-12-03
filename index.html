@@ -75,16 +75,25 @@
         --scalar-sidebar-indent-border-active: oklch(70% 0.18 56);
       }
       body { margin: 0; background: var(--scalar-background-1); }
-      /* Logo above the search: black in light mode, white in dark mode */
+      /* Logo and "API" above the search, split by a thin line as on Tajo's help pages;
+         black in light mode, white in dark mode */
       .t-doc__sidebar::before {
-        content: "";
+        content: "API";
         display: block;
-        height: 28px;
-        margin: 18px 16px 6px;
-        background: url("logo.svg") left center / contain no-repeat;
+        height: 34px;
+        margin: 18px 16px 8px;
+        padding-left: 126px;
+        line-height: 34px;
+        font-size: 18px;
+        font-weight: 600;
+        color: #57534e;
+        background:
+          url("logo.svg") left center / auto 34px no-repeat,
+          linear-gradient(#d6d3d1, #d6d3d1) 113px center / 1px 22px no-repeat;
       }
       .dark-mode .t-doc__sidebar::before {
-        background-image: url("logo-white.svg");
+        color: #d6d3d1;
+        background-image: url("logo-white.svg"), linear-gradient(#57534e, #57534e);
       }
       /* Top-level groups in Tajo's orange, like the section labels in its navigation */
       .t-doc__sidebar > ul > li > div > a .group\\/button-label {
