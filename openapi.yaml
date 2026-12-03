@@ -2772,7 +2772,7 @@ paths:
                   minItems: 1
                   items:
                     type: string
-                    enum: [talent.created, talent.updated, talent.stage_changed, talent.deleted, absence.requested, absence.reported, absence.approved, absence.rejected, absence.cancelled, absence.changed, boarding.started, boarding.completed, qualification.expiring, qualification.expired]
+                    enum: [talent.created, talent.updated, talent.stage_changed, talent.assignment_changed, talent.deleted, absence.requested, absence.reported, absence.approved, absence.rejected, absence.cancelled, absence.changed, boarding.started, boarding.completed, to_do.completed, academy.course_completed, qualification.expiring, qualification.expired, automation.signal]
             example:
               url: "https://hooks.example.com/tajo"
               events: ["talent.created", "talent.stage_changed"]
@@ -3073,6 +3073,42 @@ webhooks:
                 employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
                 from: "employee"
                 to: "leaver"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  talent.assignment_changed:
+    post:
+      summary: talent.assignment_changed
+      description: |
+        Where a talent belongs or to whom changed: `sub_company_id`, `work_site_id`, `division_id`, `supervisor_id` or `job_title`. `fields` names the changed ones.
+
+        Sent together with `talent.updated`. Only fields the key may see are named; if none is visible, nothing is sent.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/TalentUpdatedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "talent.assignment_changed"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                fields: ["supervisor_id", "job_title"]
       responses:
         '200':
           $ref: '#/components/responses/WebhookReceived'
@@ -3426,6 +3462,79 @@ webhooks:
         '200':
           $ref: '#/components/responses/WebhookReceived'
 
+  to_do.completed:
+    post:
+      summary: to_do.completed
+      description: |
+        A to-do about a talent was checked off, e.g. in a boarding or an internal list. Personal to-dos without a talent send nothing.
+
+        Sent for talents the key sees.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/ToDoCompletedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "to_do.completed"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                to_do_item_id: "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  academy.course_completed:
+    post:
+      summary: academy.course_completed
+      description: |
+        A talent completed a course of the Academy. Test runs send nothing.
+
+        Sent for talents the key sees.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/CourseCompletedData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "academy.course_completed"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                enrollment_id: "5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b"
+                course_id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
   qualification.expiring:
     post:
       summary: qualification.expiring
@@ -3498,6 +3607,44 @@ webhooks:
                 employee_qualification_id: "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
                 qualification_id: "f1e2d3c4-b5a6-7898-9876-543210fedcba"
                 expires_on: "2027-01-31"
+      responses:
+        '200':
+          $ref: '#/components/responses/WebhookReceived'
+
+  automation.signal:
+    post:
+      summary: automation.signal
+      description: |
+        Sent by the step „Webhook auslösen“ of an automation in Tajo, once per talent the automation runs for. `label` is the label chosen in the step, so your system can tell several automations apart. Fetch further details about the talent through the API.
+
+        Sent for talents the key sees.
+      tags:
+        - Webhook Events
+      parameters:
+        - $ref: '#/components/parameters/TajoEventHeader'
+        - $ref: '#/components/parameters/TajoDeliveryHeader'
+        - $ref: '#/components/parameters/TajoSignatureHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/WebhookPayload'
+                - type: object
+                  properties:
+                    data:
+                      $ref: '#/components/schemas/AutomationSignalData'
+            example:
+              id: "0b7e5a52-3f7c-4a8e-9d55-6c1f2e8a9b10"
+              event: "automation.signal"
+              schema_version: 1
+              occurred_at: "2026-12-03T09:30:12+01:00"
+              data:
+                employee_id: "f8bbe977-47df-4191-853d-5a1a8001f76c"
+                automation_id: "9c0d1e2f-3a4b-4c5d-8e6f-7a8b9c0d1e2f"
+                automation_name: "Offboarding bei Austritt"
+                label: "it-offboarding"
       responses:
         '200':
           $ref: '#/components/responses/WebhookReceived'
@@ -5814,6 +5961,45 @@ components:
         stage:
           type: string
           enum: [recruiting, preboarding, onboarding, offboarding]
+
+    ToDoCompletedData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        to_do_item_id:
+          type: string
+          format: uuid
+
+    CourseCompletedData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        enrollment_id:
+          type: string
+          format: uuid
+          description: The talent's enrollment in the course
+        course_id:
+          type: string
+          format: uuid
+
+    AutomationSignalData:
+      type: object
+      properties:
+        employee_id:
+          type: string
+          format: uuid
+        automation_id:
+          type: string
+          format: uuid
+        automation_name:
+          type: string
+        label:
+          type: string
+          description: The label chosen in the step, e.g. `it-offboarding`
 
     QualificationEventData:
       type: object
