@@ -907,6 +907,11 @@ paths:
                 unit_id:
                   type: string
                   format: uuid
+                relation:
+                  type: string
+                  enum: [line, functional]
+                  default: line
+                  description: "`line`: the talent belongs to the unit (disziplinarisch). `functional`: the unit's lead only directs the talent's work (fachlich) and becomes a functional lead, not the supervisor. A talent's first unit is always `line`: `functional` without a main unit returns 422."
             example:
               unit_id: "ef901234-5678-9abc-def0-123456789012"
       responses:
@@ -927,6 +932,10 @@ paths:
                   primary:
                     type: boolean
                     description: Whether this is the talent's primary unit
+                  relation:
+                    type: string
+                    enum: [line, functional]
+                    description: Whether the talent belongs to the unit in the line or functionally
               example:
                 unit_id: "ef901234-5678-9abc-def0-123456789012"
                 role: "member"
@@ -6606,6 +6615,29 @@ components:
                 employee_number:
                   type: string
                   example: "001"
+            supervisor_source:
+              type: string
+              enum: [team, manual]
+              readOnly: true
+              description: "Where the supervisor comes from. `team`: the nearest team lead in the org chart, it changes with the leads. `manual`: set by hand (in Tajo or with `supervisor_id`) and different from the org chart; it stays when leads change. Only if the key may see the supervisor."
+              example: "team"
+            functional_leads:
+              type: array
+              readOnly: true
+              description: "The leads of the units the talent belongs to functionally (`relation: functional`), with the unit. Only if the key may see the supervisor."
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    description: The lead's employee id
+                  first_name:
+                    type: string
+                  name:
+                    type: string
+                  unit_id:
+                    type: string
+                    format: uuid
             buddy:
               type: [object, "null"]
               description: "The buddy/mentor. `employee_number` only if the key may see it."
@@ -6655,7 +6687,7 @@ components:
                   example: "Berlin Office"
             units:
               type: array
-              description: "All organizational units the employee is a member of"
+              description: "All organizational units the employee is a member of, the primary unit first"
               items:
                 type: object
                 properties:
@@ -6665,6 +6697,13 @@ components:
                   name:
                     type: string
                     example: "Product Development"
+                  primary:
+                    type: boolean
+                    description: "The talent's primary unit, which sets the supervisor"
+                  relation:
+                    type: string
+                    enum: [line, functional]
+                    description: "`line`: the talent belongs to the unit (disziplinarisch). `functional`: the unit's lead directs the talent's work without being the supervisor."
             custom_attributes:
               type: object
               description: "The company's custom fields the key may see, by key, with value, type and (German) name. The available keys can be retrieved through the CustomAttributes endpoint."
@@ -6850,7 +6889,7 @@ components:
             supervisor_id:
               type: [string, "null"]
               format: uuid
-              description: The supervisor's employee id, a talent the key sees
+              description: "The supervisor's employee id, a talent the key sees. If it differs from the nearest team lead in the org chart, the talent keeps it when leads change (`supervisor_source: manual`)."
             buddy_id:
               type: [string, "null"]
               format: uuid
