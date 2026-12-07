@@ -4,7 +4,10 @@ x-tagGroups:
   tags:
     - Employees
     - Documents
+    - To-dos
+    - Reports
     - Assets
+    - Asset Categories
 - name: Absences
   tags:
     - Absences
@@ -38,6 +41,17 @@ x-tagGroups:
   tags:
     - AI Connections Overview
 tags:
+  - name: Reports
+    description: |
+      The shared reports HR builds in Tajo under Reports: a list of talents with chosen columns and filters. An
+      integration pulls exactly what HR set up, also as on a past day, without rebuilding the filters. Reports are
+      read-only; private reports and creating or changing reports stay in Tajo.
+
+      A report shows only talents whose personnel file the key sees, and only the columns of fields the key sees
+      (`hidden_columns` names the others). A report that filters on a field the key doesn't see can't be read
+      (`readable: false`, `missing_fields`), since its result would reveal that field.
+  - name: To-dos
+    description: To-dos about talents, like the To-dos tab of the profile. Each talent has their own list, which the talent works through in Tajo, and an internal list for HR; boardings bring their own to-dos.
   - name: Skill Center Overview
     x-displayName: Overview
     description: |
@@ -131,7 +145,7 @@ tags:
       - A connection always belongs to one company. People in several companies connect once per company.
 info:
   title: Tajo API
-  version: 1.4.0  # Increment this with each deployment
+  version: 1.5.0  # Increment this with each deployment
   x-logo:
     url: "logo.png"
 
@@ -220,11 +234,16 @@ info:
     | Any personal data, even without a checkbox ticked | `personal_data` | Sub companies, work sites, divisions, units and cost centers (read), webhooks |
     | Talente › Personalakten, with the sub companies whose talents the key sees | `personal_data:section_profiles` | Employees, custom attributes, document folders and documents. The fields under Stammdaten decide which fields the key sees (Sehen) and may change (Bearbeiten) |
     | Personalakten › Dokumente, per company-wide folder and for the talent's own folders (Individuelle Gruppen) | – | Which folders documents are listed from and uploaded to |
-    | Personalakten › Skill Center | `personal_data:profile_skills` | Skills, qualifications and instructions; Bearbeiten (`:edit`) to record qualifications and instructions |
+    | Skills und Qualifikationen | `personal_data:profile_skills` | Skills, qualifications and instructions; „Sehen und ändern“ (`:edit`) to give talents skills and record qualifications and instructions |
+    | Skills und Qualifikationen › Auch den Skill-Katalog pflegen | `personal_data:section_skills:admin` | Creating, changing and archiving skills of the catalog |
+    | To-dos der Talente | `personal_data:profile_to_dos` | To-dos about talents; „Sehen und ändern“ (`:edit`) to add, change, check off and delete them |
+    | Reports (together with Personalakten) | `personal_data:section_reports` | The shared reports and their rows, with the columns and filters the key sees |
     | Personalakten › Kostenstellen | `personal_data:profile_cost_centers` | A talent's cost centers; Bearbeiten (`:edit`) to change them |
-    | Arbeitsmittel › Alle Arbeitsmittel, with sub companies | `personal_data:section_employee_assets` | Assets. Who holds an asset is only shown for talents of the chosen sub companies |
+    | Arbeitsmittel › Sehen, with sub companies | `personal_data:section_employee_assets` | Assets and asset categories (read). Who holds an asset is only shown for talents of the chosen sub companies |
+    | Arbeitsmittel › Sehen und ändern | `personal_data:section_employee_assets:edit` | Creating, changing and deleting assets |
+    | Arbeitsmittel › Auch die Kategorien pflegen (with Sehen or Sehen und ändern) | `personal_data:section_employee_asset_categories:admin` | Creating, changing and deleting asset categories and their fields; deleting only empty ones |
     | Organisation › Teams und Zuordnungen pflegen | `personal_data:section_hr_units` | Creating and changing units, adding talents to units and removing them |
-    | Organisation › Kostenstellen pflegen | `personal_data:section_company:admin` | Creating and changing cost centers |
+    | Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen › Sehen und ändern | `personal_data:section_company:admin` | Creating, changing and deleting sub companies, work sites and divisions; creating and changing cost centers |
     | Abwesenheiten › Abwesenheiten und Urlaubskonten, with sub companies | `personal_data:section_absences` | Absence types, absences and absence balances. With „Sensible Arten mit Namen sehen“, sickness and other sensitive absence types are shown by name |
 
     Each operation names the right it needs in `x-tajo-scope`: `career`, `personal_data`, or `personal_data:<area>`
@@ -274,6 +293,11 @@ info:
     Send JSON with the header `Content-Type: application/json` (document uploads use `multipart/form-data`). The
     body is the record itself, not wrapped in an object, e.g. `{ "city": "Köln" }`. Changes to talents appear in
     their change history and in the payroll change report as „API: <name of the key>“.
+
+    A field the endpoint doesn't take is refused with `422 Unprocessable Entity`, so nothing is silently ignored.
+
+    `DELETE` answers `204 No Content`. A record that Tajo still needs (a sub company with talents, an asset
+    somebody holds) stays, and the answer is `422` with the reason.
 
     # Errors and limits
     Errors use the HTTP status code and a JSON body with an `errors` object:
@@ -1378,6 +1402,119 @@ paths:
           $ref: '#/components/responses/400'
         '404':
           $ref: '#/components/responses/404'
+    post:
+      x-tajo-scope: personal_data:profile_skills:edit
+      summary: Give a talent a skill
+      description: Adds a skill of the catalog to the talent, like „Kompetenz hinzufügen“ in the profile, inside the skill set „Allgemein“ when the skill belongs to it. `level` (default 1) must be one of the skill's levels above 0; a level above 1 is recorded as a change in the skill's history. A skill the talent already has is refused with `422`.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      tags:
+        - Skills
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - skill_id
+              properties:
+                skill_id:
+                  type: string
+                  format: uuid
+                level:
+                  type: integer
+            example:
+              skill_id: "d4e5f6a7-b8c9-0123-defa-456789012345"
+              level: 3
+      responses:
+        '201':
+          description: The talent has the skill
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeSkill'
+              example:
+                id: "c3d4e5f6-a7b8-9012-cdef-345678901234"
+                level: 3
+                created_at: "2026-12-05T09:00:00.000+01:00"
+                updated_at: "2026-12-05T09:00:00.000+01:00"
+                skill:
+                  id: "d4e5f6a7-b8c9-0123-defa-456789012345"
+                  name: "Gabelstapler fahren"
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /employees/{id}/skills/{skill_id}:
+    patch:
+      x-tajo-scope: personal_data:profile_skills:edit
+      summary: Change a talent's skill level
+      description: Sets the talent's current level of the skill, in every skill set they have it in, and records the change in the skill's history, like a correction in Tajo.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+        - name: skill_id
+          in: path
+          required: true
+          description: The skill's id from the catalog
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - Skills
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - level
+              properties:
+                level:
+                  type: integer
+            example:
+              level: 4
+      responses:
+        '200':
+          description: The level was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmployeeSkill'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+    delete:
+      x-tajo-scope: personal_data:profile_skills:edit
+      summary: Remove a skill from a talent
+      description: Removes a skill the talent got on its own. Skills that come with one of the talent's skill sets stay (`422`); they go with the set.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+        - name: skill_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      tags:
+        - Skills
+      responses:
+        '204':
+          description: The skill was removed
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
 
   /skills:
     get:
@@ -1406,6 +1543,115 @@ paths:
                     $ref: '#/components/schemas/PaginationMeta'
         '400':
           $ref: '#/components/responses/400'
+    post:
+      x-tajo-scope: personal_data:section_skills:admin
+      summary: Create a skill
+      description: Adds a skill to the catalog, as under Einstellungen › Skills, with the default levels 0 (Keine Kenntnisse) to 5 (Experte). Needs „Auch den Skill-Katalog pflegen“.
+      tags:
+        - Skills
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                description:
+                  type: [string, "null"]
+                category_id:
+                  type: [string, "null"]
+                  format: uuid
+                  description: A skill category of the company, `null` for none
+            example:
+              name: "Gabelstapler fahren"
+              description: "Sicheres Fahren im Lager"
+      responses:
+        '201':
+          description: The skill was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+        '403':
+          $ref: '#/components/responses/403'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /skills/{id}:
+    get:
+      x-tajo-scope: personal_data:profile_skills
+      summary: Retrieve a skill
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Skills
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+        '404':
+          $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:section_skills:admin
+      summary: Update a skill
+      description: Changes only the fields sent. Needs „Auch den Skill-Katalog pflegen“.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Skills
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: [string, "null"]
+                category_id:
+                  type: [string, "null"]
+                  format: uuid
+                  description: A skill category of the company, `null` for none
+            example:
+              name: "Stapler fahren"
+      responses:
+        '200':
+          description: The skill was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+    delete:
+      x-tajo-scope: personal_data:section_skills:admin
+      summary: Archive a skill
+      description: Archives the skill as Tajo does. It leaves the catalog; talents keep it in their history. Needs „Auch den Skill-Katalog pflegen“.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Skills
+      responses:
+        '204':
+          description: The skill was archived
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+
 
   /skills/{id}/employees:
     get:
@@ -1926,11 +2172,350 @@ paths:
         '404':
           $ref: '#/components/responses/404'
 
+  /employees/{id}/to_dos:
+    get:
+      x-tajo-scope: personal_data:profile_to_dos
+      summary: List a talent's to-dos
+      description: The to-dos about the talent, like the To-dos tab of the profile, oldest first. `list.kind` says where each comes from — `talent` (the talent's own to-dos), `internal` (HR's internal list) or `boarding`.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+        - name: done
+          in: query
+          required: false
+          description: "`true` for checked-off to-dos only, `false` for open ones"
+          schema:
+            type: boolean
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
+      tags:
+        - To-dos
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ToDo'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/400'
+        '404':
+          $ref: '#/components/responses/404'
+    post:
+      x-tajo-scope: personal_data:profile_to_dos:edit
+      summary: Add a to-do about a talent
+      description: |
+        Adds a to-do to the talent's own list, which the talent then does and checks off in Tajo, or with `internal: true` to HR's internal list, which also takes an assignee. Fields the endpoint doesn't take are refused with `422`.
+      parameters:
+        - $ref: '#/components/parameters/EmployeeId'
+      tags:
+        - To-dos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+              properties:
+                title:
+                  type: string
+                description:
+                  type: [string, "null"]
+                url:
+                  type: [string, "null"]
+                due_on:
+                  type: [string, "null"]
+                  format: date
+                assigned_to_id:
+                  type: [string, "null"]
+                  format: uuid
+                  description: A person of the company who does it; only for internal to-dos
+                internal:
+                  type: boolean
+                  description: "`true` for HR's internal list. Only `true` and `false` count; any other value is refused with `400`."
+            example:
+              title: "Laptop bestellen"
+              internal: true
+              due_on: "2027-01-15"
+              assigned_to_id: "1d2e3f40-5162-7384-95a6-b7c8d9e0f1a2"
+      responses:
+        '201':
+          description: The to-do was added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToDo'
+              example:
+                id: "0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0"
+                title: "Laptop bestellen"
+                description: null
+                url: null
+                due_on: "2027-01-15"
+                kind: "to_do"
+                done: false
+                done_at: null
+                list:
+                  kind: "internal"
+                  boarding_id: null
+                employee_id: "9c4d5145-7622-4384-8903-fae83500d736"
+                assigned_to:
+                  id: "1d2e3f40-5162-7384-95a6-b7c8d9e0f1a2"
+                  name: "Emmy Agostini"
+                created_at: "2026-12-05T09:00:00.000+01:00"
+                updated_at: "2026-12-05T09:00:00.000+01:00"
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /reports:
+    get:
+      x-tajo-scope: personal_data:section_reports
+      summary: List shared reports
+      description: The reports HR shared in Tajo, by name. Private reports belong to one person and aren't listed. A changed filter counts as a change of the report for `updated_since`.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
+      tags:
+        - Reports
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Report'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          $ref: '#/components/responses/403'
+
+  /reports/{id}:
+    get:
+      x-tajo-scope: personal_data:section_reports
+      summary: Retrieve a report
+      description: The report's columns and filters as far as the key sees them.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Reports
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportDetails'
+        '404':
+          $ref: '#/components/responses/404'
+
+  /reports/{id}/rows:
+    get:
+      x-tajo-scope: personal_data:section_reports
+      summary: Get the rows of a report
+      description: |
+        One row per talent that matches the report's filters, sorted by last and first name, with the values of the
+        columns the key sees. With `as_of`, only talents employed that day (by start and leaving date), with the
+        values they had then and the cost centers assigned then, like „Stichtag“ on the report page. The filters
+        apply to today's values, as in Tajo, except a filter on cost centers, which uses the cost centers assigned
+        that day.
+
+        Values by column type: `date` as ISO date; `person` as `{id, first_name, name}` of the talent;
+        `sub_company`, `work_site` and `division` as `{id, name}`; `cost_centers` as a list of
+        `{id, key, name, allocation_percentage}` (`null` without cost centers); `selection` as the stored key (the column's `options` give the
+        labels); everything else as stored. Empty values are `null`.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: as_of
+          in: query
+          required: false
+          description: ISO date, e.g. `2026-06-30`
+          schema:
+            type: string
+            format: date
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      tags:
+        - Reports
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReportRow'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          description: The report filters on fields the key doesn't see; the message names them
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          $ref: '#/components/responses/404'
+
+  /to_dos:
+    get:
+      x-tajo-scope: personal_data:profile_to_dos
+      summary: List to-dos about talents
+      description: The to-dos about all talents the key sees, across their own lists, HR's internal lists and their boardings, oldest first. Use `updated_since` to pick up what changed, e.g. to-dos checked off in Tajo.
+      parameters:
+        - name: employee_id
+          in: query
+          required: false
+          description: Only the to-dos about this talent; a talent the key doesn't see answers `404`
+          schema:
+            type: string
+        - name: done
+          in: query
+          required: false
+          description: "`true` for checked-off to-dos only, `false` for open ones"
+          schema:
+            type: boolean
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
+      tags:
+        - To-dos
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ToDo'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+        '400':
+          $ref: '#/components/responses/400'
+
+        '404':
+          $ref: '#/components/responses/404'
+  /to_dos/{id}:
+    get:
+      x-tajo-scope: personal_data:profile_to_dos
+      summary: Retrieve a to-do
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - To-dos
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToDo'
+        '404':
+          $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:profile_to_dos:edit
+      summary: Change or check off a to-do
+      description: |
+        Changes only the fields sent; `done` checks a to-do off or reopens it. As in Tajo for HR:
+
+        - To-dos of the talent's own list are checked off by the talent; `done` is refused with `422`.
+        - To-dos of a boarding can only be checked off here; their content belongs to the boarding.
+        - Document requests, document confirmations and questionnaires (`kind` other than `to_do`) are done by the talent in Tajo.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - To-dos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: [string, "null"]
+                url:
+                  type: [string, "null"]
+                due_on:
+                  type: [string, "null"]
+                  format: date
+                assigned_to_id:
+                  type: [string, "null"]
+                  format: uuid
+                  description: A person of the company who does it; only for internal to-dos
+                done:
+                  type: boolean
+                  description: Only `true` and `false` count; any other value is refused with `400`.
+            example:
+              done: true
+      responses:
+        '200':
+          description: The to-do was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToDo'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+    delete:
+      x-tajo-scope: personal_data:profile_to_dos:edit
+      summary: Delete a to-do
+      description: Deletes a to-do of the talent's own or HR's internal list. To-dos of a boarding belong to the boarding (`422`).
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - To-dos
+      responses:
+        '204':
+          description: The to-do was deleted
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
   /assets:
     get:
       x-tajo-scope: personal_data:section_employee_assets
       summary: List all assets
-      description: Retrieve all assets of the company. As in Tajo, `employee` (who holds the asset) is only filled for talents of the sub companies the key's asset right covers, and `null` otherwise.
+      description: Retrieve all assets of the company, oldest first. Deleted assets are not listed. As in Tajo, `employee` (who holds the asset) is only filled for talents of the sub companies the key's asset right covers, and `null` otherwise.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
@@ -1956,6 +2541,43 @@ paths:
                   $ref: '#/components/examples/AssetList'
         '400':
           $ref: '#/components/responses/400'
+    post:
+      x-tajo-scope: personal_data:section_employee_assets:edit
+      summary: Create an asset
+      description: |
+        Creates an asset in a category, as under Arbeitsmittel in Tajo. Needs „Sehen und ändern“ for Arbeitsmittel.
+
+        `meta_values` takes the values of the category's fields as an object by field key; `GET /asset_categories` lists the categories with their fields. Keys that are not fields of the category, dates that are not ISO 8601, numbers that are not numbers, whole-number fields (`integer`) with decimals, yes/no fields that are not `true` or `false` (other kinds don't take `true` or `false`), values that are not among a selection field's options and person fields that are not the membership id of a talent the key sees under assets are refused with `422`, naming each field as `meta_values.<key>`. Fields the endpoint doesn't take are refused with `422` as well. Values of fields marked unique must not be taken by another asset of the category; a taken value is refused with `422` at `meta_values.<key>`.
+
+        The asset's history in Tajo names the key as „API: <name of the key>“. Handing an asset to a talent stays in Tajo, with its handover protocol.
+      tags:
+        - Assets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetInput'
+            example:
+              name: "VW ID.4"
+              category_id: "d4f61102-e66e-4717-8ba0-6044ef9b4f7e"
+              meta_values:
+                license_plate: "M-TJ 100"
+                mileage: 1200
+      responses:
+        '201':
+          description: The asset was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+              examples:
+                asset:
+                  $ref: '#/components/examples/Asset'
+        '403':
+          $ref: '#/components/responses/403'
+        '422':
+          $ref: '#/components/responses/422'
 
   /assets/{id}:
     get:
@@ -1980,6 +2602,397 @@ paths:
               examples:
                 asset:
                   $ref: '#/components/examples/Asset'
+        '404':
+          $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:section_employee_assets:edit
+      summary: Update an asset
+      description: Changes only the fields sent. In `meta_values`, the keys sent change, `null` empties a field and the other fields stay as they are. Moving the asset to another category (`category_id`) drops the values of the old category's fields. The rules of `POST /assets` apply. Needs „Sehen und ändern“ for Arbeitsmittel.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Assets
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssetInput'
+            example:
+              meta_values:
+                mileage: 61000
+      responses:
+        '200':
+          description: The asset was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Asset'
+              examples:
+                asset:
+                  $ref: '#/components/examples/Asset'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+    delete:
+      x-tajo-scope: personal_data:section_employee_assets:edit
+      summary: Delete an asset
+      description: Deletes the asset like „Löschen“ in Tajo. It is no longer listed and answers `404`. An asset a talent holds can't be deleted (`422`); take it back in Tajo first. Needs „Sehen und ändern“ for Arbeitsmittel.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Assets
+      responses:
+        '204':
+          description: The asset was deleted
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /asset_categories:
+    get:
+      x-tajo-scope: personal_data:section_employee_assets
+      summary: List all asset categories
+      description: Returns the categories assets belong to, ordered by name, each with its fields. An asset's `category_id` and the keys of its `meta_values` come from here.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      tags:
+        - Asset Categories
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AssetCategory'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: "d4f61102-e66e-4717-8ba0-6044ef9b4f7e"
+                    name: "Dienstwagen"
+                    kind: "vehicle"
+                    created_at: "2025-02-07T07:50:00.000+01:00"
+                    updated_at: "2025-02-07T07:50:00.000+01:00"
+                    meta_fields:
+                      - key: "license_plate"
+                        name: "Kennzeichen"
+                        kind: "string"
+                        unique: true
+                        options: null
+                      - key: "mileage"
+                        name: "Kilometerstand"
+                        kind: "integer"
+                        unique: false
+                        options: null
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 1
+                  total_pages: 1
+                  has_next_page: false
+    post:
+      x-tajo-scope: personal_data:section_employee_asset_categories:admin
+      summary: Create an asset category
+      description: Creates a category, as under Einstellungen › Arbeitsmittel in Tajo. It starts without fields; add them with `POST /asset_categories/{id}/fields`. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      tags:
+        - Asset Categories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - kind
+              properties:
+                name:
+                  type: string
+                kind:
+                  type: string
+                  enum: [vehicle, license, clothes, card, key, membership, equipment, other]
+                  description: What kind of asset the category holds
+            example:
+              name: "Tankkarten"
+              kind: "card"
+      responses:
+        '201':
+          description: The category was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetCategory'
+              example:
+                id: "d4f61102-e66e-4717-8ba0-6044ef9b4f7e"
+                name: "Tankkarten"
+                kind: "card"
+                created_at: "2026-12-05T09:00:00.000+01:00"
+                updated_at: "2026-12-05T09:00:00.000+01:00"
+                meta_fields: []
+        '403':
+          $ref: '#/components/responses/403'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /asset_categories/{id}:
+    get:
+      x-tajo-scope: personal_data:section_employee_assets
+      summary: Retrieve an asset category
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Asset Categories
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetCategory'
+        '404':
+          $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:section_employee_asset_categories:admin
+      summary: Update an asset category
+      description: Changes a category's name or kind. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Asset Categories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                kind:
+                  type: string
+                  enum: [vehicle, license, clothes, card, key, membership, equipment, other]
+                  description: What kind of asset the category holds
+            example:
+              name: "Tank- und Ladekarten"
+      responses:
+        '200':
+          description: The category was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetCategory'
+              example:
+                id: "d4f61102-e66e-4717-8ba0-6044ef9b4f7e"
+                name: "Tankkarten"
+                kind: "card"
+                created_at: "2026-12-05T09:00:00.000+01:00"
+                updated_at: "2026-12-05T09:00:00.000+01:00"
+                meta_fields: []
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+    delete:
+      x-tajo-scope: personal_data:section_employee_asset_categories:admin
+      summary: Delete an asset category
+      description: Deletes a category with its fields. Only works once the category has no assets left, also no deleted ones, whose history would go with it; otherwise the answer is `422` and nothing is deleted. Move its assets to another category (`PATCH /assets/{id}` with `category_id`). In Tajo itself, deleting a category also deletes all its assets after a confirmation; the API never does that. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Asset Categories
+      responses:
+        '204':
+          description: The category was deleted
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /asset_categories/{id}/fields:
+    get:
+      x-tajo-scope: personal_data:section_employee_assets
+      summary: List a category's fields
+      description: The fields of the category in the order Tajo shows them, the same as `meta_fields` of `GET /asset_categories/{id}`. Not paginated.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Asset Categories
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AssetCategoryField'
+        '404':
+          $ref: '#/components/responses/404'
+    post:
+      x-tajo-scope: personal_data:section_employee_asset_categories:admin
+      summary: Add a field to a category
+      description: Adds a field, as under Einstellungen › Arbeitsmittel in Tajo. Tajo creates its `key`, which assets then use in `meta_values`. A `selection` field needs `options`; `unique` is refused while values are already used more than once. Fields the endpoint doesn't take are refused with `422`. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Asset Categories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                kind:
+                  type: string
+                  enum: [integer, decimal, string, text, date, boolean, person, selection, currency]
+                  description: "`string` when left out"
+                unique:
+                  type: boolean
+                identifier:
+                  type: boolean
+                options:
+                  type: array
+                  description: Required for `selection`
+                  items:
+                    type: string
+                position:
+                  type: integer
+            example:
+              name: "Antrieb"
+              kind: "selection"
+              options: ["Elektro", "Diesel", "Benzin"]
+      responses:
+        '201':
+          description: The field was added
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetCategoryField'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /asset_categories/{id}/fields/{field}:
+    get:
+      x-tajo-scope: personal_data:section_employee_assets
+      summary: Retrieve a field
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: field
+          in: path
+          required: true
+          description: The field's id or key
+          schema:
+            type: string
+      tags:
+        - Asset Categories
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetCategoryField'
+        '404':
+          $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:section_employee_asset_categories:admin
+      summary: Update a field
+      description: Changes only what was sent. The `kind` can't be changed while assets that aren't deleted hold a value in the field (`422`), because the values would be read differently. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: field
+          in: path
+          required: true
+          description: The field's id or key
+          schema:
+            type: string
+      tags:
+        - Asset Categories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                kind:
+                  type: string
+                  enum: [integer, decimal, string, text, date, boolean, person, selection, currency]
+                  description: "`string` when left out"
+                unique:
+                  type: boolean
+                identifier:
+                  type: boolean
+                options:
+                  type: array
+                  description: Required for `selection`
+                  items:
+                    type: string
+                position:
+                  type: integer
+            example:
+              name: "Kennzeichen (amtlich)"
+              identifier: true
+      responses:
+        '200':
+          description: The field was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssetCategoryField'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+    delete:
+      x-tajo-scope: personal_data:section_employee_asset_categories:admin
+      summary: Remove a field
+      description: Removes the field as Tajo does. The assets keep their values, but they are no longer shown and can't be changed. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: field
+          in: path
+          required: true
+          description: The field's id or key
+          schema:
+            type: string
+      tags:
+        - Asset Categories
+      responses:
+        '204':
+          description: The field was removed
+        '403':
+          $ref: '#/components/responses/403'
         '404':
           $ref: '#/components/responses/404'
 
@@ -2022,6 +3035,44 @@ paths:
                   has_next_page: false
         '400':
           $ref: '#/components/responses/400'
+    post:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Create a sub company
+      description: |
+        Creates a sub company, as under Einstellungen › Geschäftseinheiten in Tajo. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen. The name must be unique within the company. The sub company comes with a first work site „Hauptsitz“.
+
+        The key's rights for talents are set per sub company. For a new sub company they start empty: an admin grants them on the key in Tajo before the key can create or read talents there.
+      tags:
+        - Sub Companies
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+            example:
+              name: "Tajo Nord GmbH"
+      responses:
+        '201':
+          description: The sub company was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubCompany'
+              example:
+                id: "ab123456-7890-1234-5678-9abcdef01234"
+                name: "Tajo GmbH"
+                created_at: "2024-01-15T10:30:00.000+01:00"
+                updated_at: "2024-03-20T14:22:00.000+01:00"
+        '403':
+          $ref: '#/components/responses/403'
+        '422':
+          $ref: '#/components/responses/422'
 
   /sub_companies/{id}:
     get:
@@ -2050,6 +3101,60 @@ paths:
                 updated_at: "2024-03-20T14:22:00.000+01:00"
         '404':
           $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Update a sub company
+      description: Renames a sub company. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Sub Companies
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+            example:
+              name: "Tajo Nord GmbH & Co. KG"
+      responses:
+        '200':
+          description: The sub company was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubCompany'
+              example:
+                id: "ab123456-7890-1234-5678-9abcdef01234"
+                name: "Tajo GmbH"
+                created_at: "2024-01-15T10:30:00.000+01:00"
+                updated_at: "2024-03-20T14:22:00.000+01:00"
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+    delete:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Delete a sub company
+      description: Deletes a sub company with its work sites and units. Only works while no talent belongs to it and nothing else in Tajo still uses it (e.g. cost centers, also archived ones, payroll handovers or absence blackout periods); otherwise the answer is `422` and nothing is deleted. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Sub Companies
+      responses:
+        '204':
+          description: The sub company was deleted
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
 
   /work_sites:
     get:
@@ -2095,6 +3200,65 @@ paths:
         '400':
           $ref: '#/components/responses/400'
 
+    post:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Create a work site
+      description: Adds a work site to a sub company, as under Einstellungen › Geschäftseinheiten. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      tags:
+        - Work Sites
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - sub_company_id
+                - name
+              properties:
+                sub_company_id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+                code:
+                  type: [string, "null"]
+                federal_state_code:
+                  type: [string, "null"]
+                  enum: [BW, BY, BE, BB, HB, HH, HE, MV, NI, NW, RP, SL, SN, ST, SH, TH, null]
+                  description: The German state, for public holidays
+                address:
+                  type: [object, "null"]
+                  description: Changes only the fields sent; `null` removes the address
+                  properties:
+                    address_line_1:
+                      type: string
+                    address_line_2:
+                      type: [string, "null"]
+                    zip_code:
+                      type: [string, "null"]
+                    city:
+                      type: string
+            example:
+              sub_company_id: "ab123456-7890-1234-5678-9abcdef01234"
+              name: "Lager Nord"
+              federal_state_code: "HH"
+              address:
+                address_line_1: "Hafenstraße 1"
+                zip_code: "20457"
+                city: "Hamburg"
+      responses:
+        '201':
+          description: The work site was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkSite'
+        '403':
+          $ref: '#/components/responses/403'
+        '422':
+          $ref: '#/components/responses/422'
+
   /work_sites/{id}:
     get:
       x-tajo-scope: personal_data
@@ -2126,6 +3290,73 @@ paths:
                 updated_at: "2024-03-20T14:22:00.000+01:00"
         '404':
           $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Update a work site
+      description: Changes only the fields sent. The sub company can't be changed. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Work Sites
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                code:
+                  type: [string, "null"]
+                federal_state_code:
+                  type: [string, "null"]
+                  enum: [BW, BY, BE, BB, HB, HH, HE, MV, NI, NW, RP, SL, SN, ST, SH, TH, null]
+                  description: The German state, for public holidays
+                address:
+                  type: [object, "null"]
+                  description: Changes only the fields sent; `null` removes the address
+                  properties:
+                    address_line_1:
+                      type: string
+                    address_line_2:
+                      type: [string, "null"]
+                    zip_code:
+                      type: [string, "null"]
+                    city:
+                      type: string
+            example:
+              name: "Lager Nord-Ost"
+      responses:
+        '200':
+          description: The work site was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkSite'
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+    delete:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Delete a work site
+      description: Deletes a work site. Only works while no talent is assigned to it and nothing else in Tajo still uses it (e.g. imports, absence blackout periods or feedback answers), and never for the last work site of a sub company (`422`). Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Work Sites
+      responses:
+        '204':
+          description: The work site was deleted
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
 
   /divisions:
     get:
@@ -2167,6 +3398,46 @@ paths:
                   has_next_page: false
         '400':
           $ref: '#/components/responses/400'
+    post:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Create a division
+      description: Creates a division, as under Einstellungen › Abteilungen in Tajo. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      tags:
+        - Divisions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                position:
+                  type: integer
+                  description: The sort order in Tajo
+            example:
+              name: "Einkauf"
+              position: 4
+      responses:
+        '201':
+          description: The division was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Division'
+              example:
+                id: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+                name: "Marketing"
+                position: 1
+                created_at: "2024-01-15T10:30:00.000+01:00"
+                updated_at: "2024-03-20T14:22:00.000+01:00"
+        '403':
+          $ref: '#/components/responses/403'
+        '422':
+          $ref: '#/components/responses/422'
 
   /divisions/{id}:
     get:
@@ -2196,6 +3467,64 @@ paths:
                 updated_at: "2024-03-20T14:22:00.000+01:00"
         '404':
           $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Update a division
+      description: Changes a division's name or position. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Divisions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                position:
+                  type: integer
+                  description: The sort order in Tajo
+            example:
+              name: "Strategischer Einkauf"
+      responses:
+        '200':
+          description: The division was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Division'
+              example:
+                id: "da7c778a-a444-4308-adfe-8b1c5de25f07"
+                name: "Marketing"
+                position: 1
+                created_at: "2024-01-15T10:30:00.000+01:00"
+                updated_at: "2024-03-20T14:22:00.000+01:00"
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+    delete:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Delete a division
+      description: Deletes a division. Only works while no person belongs to it, also no former or deleted talent, and no job posting; otherwise the answer is `422` and nothing is deleted. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Divisions
+      responses:
+        '204':
+          description: The division was deleted
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
 
   /units:
     get:
@@ -2373,7 +3702,7 @@ paths:
     post:
       x-tajo-scope: personal_data:section_company:admin
       summary: Create a cost center
-      description: Creates a cost center, as under Einstellungen › Allgemein in Tajo. Needs the right „Kostenstellen pflegen“. The key must be unique within the sub company.
+      description: Creates a cost center, as under Einstellungen › Allgemein in Tajo. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen. The key must be unique within the sub company, also among its archived cost centers.
       tags:
         - Cost Centers
       requestBody:
@@ -2437,7 +3766,7 @@ paths:
     patch:
       x-tajo-scope: personal_data:section_company:admin
       summary: Update a cost center
-      description: Changes a cost center's key or name. Needs the right „Kostenstellen pflegen“. The sub company can't be changed.
+      description: Changes a cost center's key or name. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen. The sub company can't be changed.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -4823,7 +6152,7 @@ components:
     PerPage:
       name: per_page
       in: query
-      description: Number of records per page. Defaults to 50; the maximum is 100.
+      description: Number of records per page. Defaults to 50; a larger value than 100 gives 100. A value below 1 or that isn't a whole number answers `400`, as does such a `page`.
       schema:
         type: integer
         minimum: 1
@@ -4957,6 +6286,233 @@ components:
         updated_at:
           type: string
           format: date-time
+
+    Report:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Headcount Kostenstelle Nord
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        readable:
+          type: boolean
+          description: "`false` when the report filters on fields the key doesn't see; its rows answer 403"
+        missing_fields:
+          type: array
+          description: The fields the report filters on that the key doesn't see
+          items:
+            $ref: '#/components/schemas/ReportField'
+
+    ReportField:
+      type: object
+      properties:
+        key:
+          type: string
+          example: disability_status
+        name:
+          type: string
+          example: Schwerbehinderung
+
+    ReportDetails:
+      allOf:
+        - $ref: '#/components/schemas/Report'
+        - type: object
+          properties:
+            columns:
+              type: array
+              description: The columns in the report's order, only those the key sees
+              items:
+                type: object
+                properties:
+                  key:
+                    type: string
+                    description: Field key, as in `custom_attributes` of an employee, or `cost_centers`
+                    example: custom_a1b2c3
+                  name:
+                    type: string
+                    example: Schuhgröße
+                  type:
+                    type: string
+                    enum: [ string, text, integer, decimal, currency, date, boolean, selection, person, sub_company, work_site, division, cost_centers ]
+                  options:
+                    type: object
+                    description: For `selection` fields with preset choices, the label per stored key
+                    additionalProperties:
+                      type: string
+            hidden_columns:
+              type: array
+              description: Columns of the report the key doesn't see; the rows leave them out
+              items:
+                $ref: '#/components/schemas/ReportField'
+            filters:
+              type: array
+              description: |
+                The filters the report applies. Filters on fields HR has deleted since stay listed with the field's key as name;
+                deleting a field deletes its values.
+              items:
+                type: object
+                properties:
+                  column:
+                    type: string
+                  name:
+                    type: string
+                  operator:
+                    type: string
+                    enum: [ equal, not_equal, contain, not_contain, less_than, less_than_or_equal_to, greater_than, greater_than_or_equal_to, before, before_or_equal_to, after, after_or_equal_to, "true", "false", empty ]
+                  values:
+                    type: array
+                    description: For people (`supervisor_id`, `buddy_id`, person fields) the talent ids, as in the rows
+                    items:
+                      type: string
+
+    ReportRow:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: The talent's id, as in `/employees`
+        values:
+          type: object
+          description: The value per column key
+          additionalProperties: true
+          example:
+            name: Berg
+            first_name: Lena
+            supervisor_id: { id: 6f1c9b2e-0c1a-4f7e-9a51-2b7d4c3e8a10, first_name: Ina, name: Kraus }
+            cost_centers: [ { id: 0b8e4f1a-7d2c-4c55-a1e3-9f6b2d7c8e41, key: "4100", name: Montage Nord, allocation_percentage: 100.0 } ]
+
+    ToDo:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        title:
+          type: [string, "null"]
+        description:
+          type: [string, "null"]
+        url:
+          type: [string, "null"]
+        due_on:
+          type: [string, "null"]
+          format: date
+        kind:
+          type: string
+          enum: [to_do, document_request, document_confirmation_request, personal_questionnaire]
+          description: Only plain to-dos can be checked off through the API
+        done:
+          type: boolean
+        done_at:
+          type: [string, "null"]
+          format: date-time
+        list:
+          type: object
+          properties:
+            kind:
+              type: string
+              enum: [talent, internal, boarding]
+            boarding_id:
+              type: [string, "null"]
+        employee_id:
+          type: [string, "null"]
+          description: The talent the to-do is about
+        assigned_to:
+          type: [object, "null"]
+          description: Who does an internal or boarding to-do
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AssetInput:
+      type: object
+      description: The body of `POST /assets` and `PATCH /assets/{id}`. `name` and `category_id` are required when creating.
+      properties:
+        name:
+          type: string
+        description:
+          type: [string, "null"]
+        category_id:
+          type: string
+          format: uuid
+          description: The asset's category, from `GET /asset_categories`
+        meta_values:
+          type: object
+          description: 'The values of the category''s fields by field key, e.g. `{ "license_plate": "M-TJ 100" }`. `null` empties a field.'
+          additionalProperties:
+            type: [string, number, boolean, "null"]
+
+    AssetCategory:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          example: "Dienstwagen"
+        kind:
+          type: string
+          enum: [vehicle, license, clothes, card, key, membership, equipment, other]
+        meta_fields:
+          type: array
+          description: The category's fields, in the order Tajo shows them. Their keys are the keys of an asset's `meta_values`.
+          items:
+            $ref: '#/components/schemas/AssetCategoryField'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    AssetCategoryField:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+        key:
+          type: string
+          readOnly: true
+          description: Created by Tajo; the key an asset's `meta_values` use for this field
+          example: "meta_3f9a1c"
+        name:
+          type: string
+          example: "Kennzeichen"
+        kind:
+          type: string
+          enum: [integer, decimal, string, text, date, boolean, person, selection, currency]
+        position:
+          type: integer
+          description: The order in Tajo, starting at 1
+        unique:
+          type: boolean
+          description: Whether a value may only be used by one asset of the category
+        identifier:
+          type: boolean
+          description: The field Tajo shows next to the asset's name in lists. Only one field per category; setting it unsets the others.
+        options:
+          type: [array, "null"]
+          description: The allowed values of a `selection` field, `null` for other kinds
+          items:
+            type: string
 
     CustomAttribute:
       type: object
@@ -6011,6 +7567,26 @@ components:
           type: string
           description: Skill name
           example: "German"
+        description:
+          type: [string, "null"]
+          description: The skill's description as plain text
+        category:
+          type: [object, "null"]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        levels:
+          type: array
+          description: The levels a talent can have, with their names. 0 means no knowledge.
+          items:
+            type: object
+            properties:
+              level:
+                type: integer
+              name:
+                type: string
         created_at:
           type: string
           format: date-time
@@ -6155,6 +7731,20 @@ components:
           type: [string, "null"]
           description: An optional code for the work site
           example: "BER-001"
+        federal_state_code:
+          type: [string, "null"]
+          description: The German state (e.g. `BE`), for public holidays
+        address:
+          type: [object, "null"]
+          properties:
+            address_line_1:
+              type: string
+            address_line_2:
+              type: [string, "null"]
+            zip_code:
+              type: [string, "null"]
+            city:
+              type: string
         sub_company:
           type: [object, "null"]
           description: The sub company this work site belongs to
