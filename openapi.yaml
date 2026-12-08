@@ -20,6 +20,7 @@ x-tagGroups:
 - name: Organization
   tags:
     - Sub Companies
+    - Sparten
     - Work Sites
     - Divisions
     - Units
@@ -145,7 +146,7 @@ tags:
       - A connection always belongs to one company. People in several companies connect once per company.
 info:
   title: Tajo API
-  version: 1.6.1  # Increment this with each deployment
+  version: 1.7.0  # Increment this with each deployment
   x-logo:
     url: "logo.png"
 
@@ -255,8 +256,9 @@ info:
 
     **Sparten:** companies that bundle their sub companies into Sparten (groups of companies) can grant a key a
     whole Sparte instead of single sub companies. The key then reaches the talents of every sub company in that
-    Sparte, also of sub companies added to it later, and loses them when a sub company leaves the Sparte. The API
-    doesn't show Sparten; it answers exactly as for the sub companies they cover.
+    Sparte, also of sub companies added to it later, and loses them when a sub company leaves the Sparte. Talent
+    endpoints answer exactly as for the sub companies a Sparte covers. The Sparten themselves are listed and
+    maintained under `/sub_company_groups`.
 
     **Fields:** talent responses leave out every field the key may not see. `id`, `first_name`, `name`,
     `job_title`, `created_at` and `updated_at` are always included. Filtering by a field the key may not see is
@@ -3039,6 +3041,7 @@ paths:
                 data:
                   - id: "ab123456-7890-1234-5678-9abcdef01234"
                     name: "Tajo GmbH"
+                    sub_company_group_id: "cd123456-7890-1234-5678-9abcdef01234"
                     created_at: "2024-01-15T10:30:00.000+01:00"
                     updated_at: "2024-03-20T14:22:00.000+01:00"
                 meta:
@@ -3069,6 +3072,9 @@ paths:
               properties:
                 name:
                   type: string
+                sub_company_group_id:
+                  type: [string, 'null']
+                  description: The Sparte the sub company belongs to. Only for companies with Sparten; others answer `422`.
             example:
               name: "Tajo Nord GmbH"
       responses:
@@ -3081,6 +3087,7 @@ paths:
               example:
                 id: "ab123456-7890-1234-5678-9abcdef01234"
                 name: "Tajo GmbH"
+                sub_company_group_id: null
                 created_at: "2024-01-15T10:30:00.000+01:00"
                 updated_at: "2024-03-20T14:22:00.000+01:00"
         '403':
@@ -3111,6 +3118,7 @@ paths:
               example:
                 id: "ab123456-7890-1234-5678-9abcdef01234"
                 name: "Tajo GmbH"
+                sub_company_group_id: null
                 created_at: "2024-01-15T10:30:00.000+01:00"
                 updated_at: "2024-03-20T14:22:00.000+01:00"
         '404':
@@ -3118,7 +3126,10 @@ paths:
     patch:
       x-tajo-scope: personal_data:section_company:admin
       summary: Update a sub company
-      description: Renames a sub company. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      description: |
+        Renames a sub company or moves it into another Sparte. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+
+        `sub_company_group_id` puts the sub company into a Sparte, `null` takes it out. Only companies with Sparten take this field; others answer `422`. Keys and teams granted the new Sparte reach its talents right away; those that reached them only through the old Sparte lose them.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -3132,8 +3143,12 @@ paths:
               properties:
                 name:
                   type: string
+                sub_company_group_id:
+                  type: [string, 'null']
+                  description: The Sparte the sub company belongs to, `null` for none. Only for companies with Sparten.
             example:
               name: "Tajo Nord GmbH & Co. KG"
+              sub_company_group_id: "cd123456-7890-1234-5678-9abcdef01234"
       responses:
         '200':
           description: The sub company was changed
@@ -3144,6 +3159,7 @@ paths:
               example:
                 id: "ab123456-7890-1234-5678-9abcdef01234"
                 name: "Tajo GmbH"
+                sub_company_group_id: null
                 created_at: "2024-01-15T10:30:00.000+01:00"
                 updated_at: "2024-03-20T14:22:00.000+01:00"
         '403':
@@ -3163,6 +3179,183 @@ paths:
       responses:
         '204':
           description: The sub company was deleted
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /sub_company_groups:
+    get:
+      x-tajo-scope: personal_data
+      summary: List all Sparten
+      description: |
+        Sparten bundle the sub companies of a group of companies, as under Einstellungen › Geschäftseinheiten in Tajo. Rights granted for a Sparte cover all its sub companies, also ones added later (see Access rights).
+
+        Sparten are only available to companies that use them; for others every `/sub_company_groups` endpoint answers `403`.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/UpdatedSince'
+      tags:
+        - Sparten
+      responses:
+        '200':
+          description: OK, ordered by name
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SubCompanyGroup'
+                  meta:
+                    $ref: '#/components/schemas/PaginationMeta'
+              example:
+                data:
+                  - id: "cd123456-7890-1234-5678-9abcdef01234"
+                    name: "Infrastruktur"
+                    sub_company_ids: ["ab123456-7890-1234-5678-9abcdef01234"]
+                    created_at: "2026-12-07T10:30:00.000+01:00"
+                    updated_at: "2026-12-07T10:30:00.000+01:00"
+                meta:
+                  current_page: 1
+                  per_page: 50
+                  total_count: 1
+                  total_pages: 1
+                  has_next_page: false
+        '400':
+          $ref: '#/components/responses/400'
+        '403':
+          $ref: '#/components/responses/403'
+    post:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Create a Sparte
+      description: |
+        Creates a Sparte. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen. The name must be unique within the company. `sub_company_ids` puts these sub companies into the new Sparte, also taking them out of another one.
+      tags:
+        - Sparten
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                sub_company_ids:
+                  type: array
+                  items:
+                    type: string
+                  description: Ids of the company's sub companies. An id that isn't one answers `422` and nothing is saved.
+            example:
+              name: "Infrastruktur"
+              sub_company_ids: ["ab123456-7890-1234-5678-9abcdef01234"]
+      responses:
+        '201':
+          description: The Sparte was created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubCompanyGroup'
+              example:
+                id: "cd123456-7890-1234-5678-9abcdef01234"
+                name: "Infrastruktur"
+                sub_company_ids: ["ab123456-7890-1234-5678-9abcdef01234"]
+                created_at: "2026-12-07T10:30:00.000+01:00"
+                updated_at: "2026-12-07T10:30:00.000+01:00"
+        '403':
+          $ref: '#/components/responses/403'
+        '422':
+          $ref: '#/components/responses/422'
+
+  /sub_company_groups/{id}:
+    get:
+      x-tajo-scope: personal_data
+      summary: Retrieve a Sparte
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Sparten
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubCompanyGroup'
+              example:
+                id: "cd123456-7890-1234-5678-9abcdef01234"
+                name: "Infrastruktur"
+                sub_company_ids: ["ab123456-7890-1234-5678-9abcdef01234"]
+                created_at: "2026-12-07T10:30:00.000+01:00"
+                updated_at: "2026-12-07T10:30:00.000+01:00"
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+    patch:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Update a Sparte
+      description: |
+        Renames a Sparte or replaces its sub companies. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+
+        `sub_company_ids` is the complete new list: sub companies left out leave the Sparte, `[]` empties it. Without `sub_company_ids` the sub companies stay. Keys and teams that reached talents only through the Sparte lose those of sub companies that leave it.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Sparten
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                sub_company_ids:
+                  type: array
+                  items:
+                    type: string
+            example:
+              sub_company_ids: ["ab123456-7890-1234-5678-9abcdef01234", "ef123456-7890-1234-5678-9abcdef01234"]
+      responses:
+        '200':
+          description: The Sparte was changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubCompanyGroup'
+              example:
+                id: "cd123456-7890-1234-5678-9abcdef01234"
+                name: "Infrastruktur"
+                sub_company_ids: ["ab123456-7890-1234-5678-9abcdef01234"]
+                created_at: "2026-12-07T10:30:00.000+01:00"
+                updated_at: "2026-12-07T10:30:00.000+01:00"
+        '403':
+          $ref: '#/components/responses/403'
+        '404':
+          $ref: '#/components/responses/404'
+        '422':
+          $ref: '#/components/responses/422'
+    delete:
+      x-tajo-scope: personal_data:section_company:admin
+      summary: Delete a Sparte
+      description: Deletes a Sparte. Only works while no sub company belongs to it; otherwise the answer is `422` and nothing is deleted. Rights granted for the Sparte are removed with it. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      tags:
+        - Sparten
+      responses:
+        '204':
+          description: The Sparte was deleted
         '403':
           $ref: '#/components/responses/403'
         '404':
@@ -7697,6 +7890,10 @@ components:
           type: string
           description: The name of the sub company
           example: "Tajo GmbH"
+        sub_company_group_id:
+          type: [string, 'null']
+          description: The Sparte the sub company belongs to, `null` without one (always `null` for companies without Sparten)
+          example: "cd123456-7890-1234-5678-9abcdef01234"
         created_at:
           type: string
           format: date-time
@@ -7707,6 +7904,39 @@ components:
           format: date-time
           description: When the sub company was last updated
           example: "2024-03-20T14:22:00.000+01:00"
+
+    SubCompanyGroup:
+      type: object
+      required:
+        - id
+        - name
+        - sub_company_ids
+      properties:
+        id:
+          type: string
+          readOnly: true
+          example: "cd123456-7890-1234-5678-9abcdef01234"
+        name:
+          type: string
+          description: The name of the Sparte
+          example: "Infrastruktur"
+        sub_company_ids:
+          type: array
+          items:
+            type: string
+          description: The sub companies in the Sparte
+          example: ["ab123456-7890-1234-5678-9abcdef01234"]
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+          example: "2026-12-07T10:30:00.000+01:00"
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          description: When the Sparte was last renamed. Moving sub companies changes the `updated_at` of the sub companies, not of the Sparte.
+          example: "2026-12-07T10:30:00.000+01:00"
 
     Unit:
       type: object
