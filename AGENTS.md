@@ -7,6 +7,7 @@ This repo holds the public documentation of Tajo's REST API: `openapi.yaml` (Ope
 - The API lives in the Tajo app (`../tajo`, `app/controllers/api/`). Whenever its endpoints, fields, rights or webhook events change, update `openapi.yaml` in the same change.
 - The server URL is `https://tajo.pro/api/v1`, so paths are written without `/api/v1`.
 - Keep `npx @redocly/cli lint openapi.yaml` at 0 errors.
+- Write in English only, also for names of rights, menus and buttons in Tajo ("the right to view and edit assets", "Settings › Integrations"), and for Tajo terms: a Sparte is a sub company group. German stays only where the API itself returns it, such as validation messages or values people entered.
 - Push `main` together with the Tajo deploy that ships the documented behaviour, not before, so the docs never describe endpoints that aren't live.
 
 ## Versions and tags

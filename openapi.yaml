@@ -20,7 +20,7 @@ x-tagGroups:
 - name: Organization
   tags:
     - Sub Companies
-    - Sparten
+    - Sub Company Groups
     - Work Sites
     - Divisions
     - Units
@@ -56,7 +56,7 @@ tags:
   - name: Skill Center Overview
     x-displayName: Overview
     description: |
-      Catalog endpoints are read-only; the catalogs are maintained in Tajo. A talent's qualifications and instructions can be recorded through the API with the edit right for Skill Center. All Skill Center endpoints need the key's right „Skill Center“, and only list talents the key sees. Catalog endpoints return configured qualifications, skills, and instructions for the authenticated company, including items that have no employee assignment. Assignment endpoints return the current relationship between an employee and a catalog item.
+      Catalog endpoints are read-only; the catalogs are maintained in Tajo. A talent's qualifications and instructions can be recorded through the API with the edit right for Skill Center. All Skill Center endpoints need the key's Skill Center right, and only list talents the key sees. Catalog endpoints return configured qualifications, skills, and instructions for the authenticated company, including items that have no employee assignment. Assignment endpoints return the current relationship between an employee and a catalog item.
 
       Qualifications and instructions use a compliance `status` and may have an `expires_on` date. Skills do not have a compliance status or expiry; their `level` is a numeric proficiency measurement.
 
@@ -108,7 +108,7 @@ tags:
       ## Turning it on
 
       1. AI connections are available on request. Please contact support@tajo.pro to enable them for your company.
-      2. In Tajo, someone allowed to manage permissions switches them on under **Einstellungen › KI-Verbindungen**.
+      2. In Tajo, someone allowed to manage permissions switches them on under **Settings › AI connections**.
          They are off by default.
       3. On that page, admins choose who may connect (everyone with a Tajo login or certain permission teams), which
          tools apps may use, and whether apps may change anything (off by default). The page also lists all
@@ -209,7 +209,7 @@ info:
 
     ## Creating an API Access Key
     Access keys can be created (and revoked) through the Tajo Admin UI under
-    **Einstellungen › Schnittstellen › API Access Keys**.
+    **Settings › Integrations › API Access Keys**.
     If you do not have the rights to do that on your own, please ask your Tajo admin
     to create an access key for you.
 
@@ -221,7 +221,7 @@ info:
     - **Career site** (`career`): job postings, application fields and creating job applications. Made for
       agencies that build a career site or website. Such a key never sees personal data.
     - **Personal data:** the key gets rights of its own. An admin sets them on the key in Tajo under
-      **Einstellungen › Schnittstellen › API Access Keys › Rechte für Personaldaten**, with the same checkboxes
+      **Settings › Integrations › API Access Keys › Rights for personal data**, with the same checkboxes
       as the rights of a team of people. A new key with personal data starts without any rights.
 
     Every endpoint answers exactly as Tajo would answer a person with these rights: which talents (per sub
@@ -233,32 +233,32 @@ info:
     |---|---|---|
     | – (career site) | `career` | `/career/*` |
     | Any personal data, even without a checkbox ticked | `personal_data` | Sub companies, work sites, divisions, units and cost centers (read), webhooks |
-    | Talente › Personalakten, with the sub companies whose talents the key sees | `personal_data:section_profiles` | Employees, custom attributes, document folders and documents. The fields under Stammdaten decide which fields the key sees (Sehen) and may change (Bearbeiten) |
-    | Personalakten › Dokumente, per company-wide folder and for the talent's own folders (Individuelle Gruppen) | – | Which folders documents are listed from and uploaded to |
-    | Skills und Qualifikationen | `personal_data:profile_skills` | Skills, qualifications and instructions; „Sehen und ändern“ (`:edit`) to give talents skills and record qualifications and instructions |
-    | Skills und Qualifikationen › Auch den Skill-Katalog pflegen | `personal_data:section_skills:admin` | Creating, changing and archiving skills of the catalog |
-    | To-dos der Talente | `personal_data:profile_to_dos` | To-dos about talents; „Sehen und ändern“ (`:edit`) to add, change, check off and delete them |
-    | Reports (together with Personalakten) | `personal_data:section_reports` | The shared reports and their rows, with the columns and filters the key sees |
-    | Personalakten › Kostenstellen | `personal_data:profile_cost_centers` | A talent's cost centers; Bearbeiten (`:edit`) to change them |
-    | Arbeitsmittel › Sehen, with sub companies | `personal_data:section_employee_assets` | Assets and asset categories (read). Who holds an asset is only shown for talents of the chosen sub companies |
-    | Arbeitsmittel › Sehen und ändern | `personal_data:section_employee_assets:edit` | Creating, changing and deleting assets |
-    | Arbeitsmittel › Auch die Kategorien pflegen (with Sehen or Sehen und ändern) | `personal_data:section_employee_asset_categories:admin` | Creating, changing and deleting asset categories and their fields; deleting only empty ones |
-    | Organisation › Teams und Zuordnungen pflegen | `personal_data:section_hr_units` | Creating and changing units, adding talents to units and removing them |
-    | Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen › Sehen und ändern | `personal_data:section_company:admin` | Creating, changing and deleting sub companies, work sites and divisions; creating and changing cost centers |
-    | Abwesenheiten › Abwesenheiten und Urlaubskonten, with sub companies | `personal_data:section_absences` | Absence types, absences and absence balances. With „Sensible Arten mit Namen sehen“, sickness and other sensitive absence types are shown by name |
+    | Talents › Personnel files, with the sub companies whose talents the key sees | `personal_data:section_profiles` | Employees, custom attributes, document folders and documents. The personnel file fields decide which fields the key sees (view) and may change (edit) |
+    | Personnel files › Documents, per company-wide folder and for the talents' own folders | – | Which folders documents are listed from and uploaded to |
+    | Skills and qualifications | `personal_data:profile_skills` | Skills, qualifications and instructions; view and edit (`:edit`) to give talents skills and record qualifications and instructions |
+    | Skills and qualifications › Also maintain the skill catalog | `personal_data:section_skills:admin` | Creating, changing and archiving skills of the catalog |
+    | Talents' to-dos | `personal_data:profile_to_dos` | To-dos about talents; view and edit (`:edit`) to add, change, check off and delete them |
+    | Reports (together with personnel files) | `personal_data:section_reports` | The shared reports and their rows, with the columns and filters the key sees |
+    | Personnel files › Cost centers | `personal_data:profile_cost_centers` | A talent's cost centers; edit (`:edit`) to change them |
+    | Assets › View, with sub companies | `personal_data:section_employee_assets` | Assets and asset categories (read). Who holds an asset is only shown for talents of the chosen sub companies |
+    | Assets › View and edit | `personal_data:section_employee_assets:edit` | Creating, changing and deleting assets |
+    | Assets › Also maintain the categories (with view or view and edit) | `personal_data:section_employee_asset_categories:admin` | Creating, changing and deleting asset categories and their fields; deleting only empty ones |
+    | Organization › Maintain teams and assignments | `personal_data:section_hr_units` | Creating and changing units, adding talents to units and removing them |
+    | Sub companies, work sites, divisions and cost centers › View and edit | `personal_data:section_company:admin` | Creating, changing and deleting sub companies, work sites and divisions; creating and changing cost centers |
+    | Absences › Absences and vacation accounts, with sub companies | `personal_data:section_absences` | Absence types, absences and absence balances. With the option to see sensitive types by name, sickness and other sensitive absence types are shown by name |
 
     Each operation names the right it needs in `x-tajo-scope`: `career`, `personal_data`, or `personal_data:<area>`
     for the view right of an area. A suffix `:edit` or `:admin` means the endpoint needs that right instead of the
     view right. Finer rules (fields, folders, sub companies) are described at each endpoint.
 
-    **Talents:** a key reaches the talents of the sub companies for which the admin chose „Alle Talente“. Other
+    **Talents:** a key reaches the talents of the sub companies for which the admin chose all talents. Other
     talents answer `404 Not Found`, as if they didn't exist.
 
-    **Sparten:** companies that bundle their sub companies into Sparten (groups of companies) can grant a key a
-    whole Sparte instead of single sub companies. The key then reaches the talents of every sub company in that
-    Sparte, also of sub companies added to it later, and loses them when a sub company leaves the Sparte. Talent
-    endpoints answer exactly as for the sub companies a Sparte covers. The Sparten themselves are listed and
-    maintained under `/sub_company_groups`.
+    **Sub company groups:** companies that bundle their sub companies into groups (e.g. a group of companies with
+    several divisions) can grant a key a whole group instead of single sub companies. The key then reaches the
+    talents of every sub company in that group, also of sub companies added to it later, and loses them when a sub
+    company leaves the group. Talent endpoints answer exactly as for the sub companies a group covers. The groups
+    themselves are listed and maintained under `/sub_company_groups`.
 
     **Fields:** talent responses leave out every field the key may not see. `id`, `first_name`, `name`,
     `job_title`, `created_at` and `updated_at` are always included. Filtering by a field the key may not see is
@@ -267,7 +267,7 @@ info:
 
     **403 Forbidden** is the answer when
     - the endpoint needs the career site or personal data and the key doesn't have it,
-    - the key lacks the right named in `x-tajo-scope` (e.g. a key without „Abwesenheiten“ calling `/absences`),
+    - the key lacks the right named in `x-tajo-scope` (e.g. a key without the absences right calling `/absences`),
     - a write needs an edit right the key doesn't have; for talents, the message lists the fields the key may
       not change and nothing is saved,
     - a talent should be created in or moved to a sub company whose talents the key doesn't see completely,
@@ -299,7 +299,7 @@ info:
 
     Send JSON with the header `Content-Type: application/json` (document uploads use `multipart/form-data`). The
     body is the record itself, not wrapped in an object, e.g. `{ "city": "Köln" }`. Changes to talents appear in
-    their change history and in the payroll change report as „API: <name of the key>“.
+    their change history and in the payroll change report as "API: <name of the key>".
 
     A field the endpoint doesn't take is refused with `422 Unprocessable Entity`, so nothing is silently ignored.
 
@@ -350,7 +350,7 @@ info:
     Webhooks tell another system right away when something happens in Tajo, e.g. a talent is created, leaves or
     reports sick. Tajo sends a signed `POST` request to an HTTPS address of yours. Webhooks belong to an access key
     with personal data; a key has at most 10. Create them with `POST /webhook_subscriptions` or in Tajo on the key
-    (menu „Webhooks“). `GET /webhook_events` lists the events, and the section **Webhooks** of this reference
+    (menu "Webhooks"). `GET /webhook_events` lists the events, and the section **Webhooks** of this reference
     describes each payload.
 
     ## Payload
@@ -373,12 +373,12 @@ info:
     ## What a subscription receives
     The key's rights decide, when the event is handed out and again before every attempt, which events reach a subscription and what they contain. A retry never contains more than the first attempt; if the key lost access to the talent, the delivery ends without being sent.
     These are the same rules as for the API's reads:
-    - `talent.*` and `boarding.*` only for talents the key sees (Personalakten and the talent's sub company).
+    - `talent.*` and `boarding.*` only for talents the key sees (personnel files and the talent's sub company).
     - `talent.updated` only names fields the key may see. If none of the changed fields is visible, nothing is sent.
     - `talent.stage_changed` only if the key may see `stage`.
-    - `absence.*` only with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for
+    - `absence.*` only with the absences right for the talent's sub company. `absence_type_id` is `null` for
       sickness and other sensitive types unless the key may see them by name.
-    - `qualification.*` only for talents the key sees and with the right „Skill Center“.
+    - `qualification.*` only for talents the key sees and with the Skill Center right.
 
     A new subscription only receives events that happen after it was created. Changes Tajo makes in bulk outside the usual ways of saving may not
     produce events; use `updated_since` to reconcile from time to time.
@@ -525,7 +525,7 @@ paths:
       x-tajo-scope: personal_data:section_profiles
       summary: List all employees
       description: |
-        Returns the talents the key sees (the sub companies, or Sparten, for which its rights say „Alle Talente“), ordered by first name.
+        Returns the talents the key sees (the sub companies, or sub company groups, for which its rights cover all talents), ordered by first name.
         Fields the key may not see are left out of each record, see Access rights.
 
         Filters match exactly, e.g. `?stage=employee&city=Berlin`. Filtering by a field the key may not see is answered with `400 Bad Request`.
@@ -627,9 +627,9 @@ paths:
       x-tajo-scope: personal_data:section_profiles
       summary: Create an employee
       description: |
-        Creates a talent like „Talent hinzufügen“ in Tajo (without an invitation) and then fills in the other fields sent, recorded in the talent's change history. All of it is saved together or not at all.
+        Creates a talent like "Add talent" in Tajo (without an invitation) and then fills in the other fields sent, recorded in the talent's change history. All of it is saved together or not at all.
 
-        - `first_name` and `name` are required. Like in Tajo's form, they can only be set by a key that may edit all general fields (Stammdaten › Allgemein).
+        - `first_name` and `name` are required. Like in Tajo's form, they can only be set by a key that may edit all general fields of the personnel file.
         - `sub_company_id` is required when the company has more than one sub company. The key must see all talents of that sub company, otherwise the answer is `403`.
         - Every other field follows the rules of `PATCH /employees/{id}`. `comment` is stored with the recorded fields in the change history. `applies_on` is refused with 400: a new talent has nothing to plan.
         - The response is the new talent, as `GET /employees/{id}` returns it.
@@ -696,7 +696,7 @@ paths:
       x-tajo-scope: personal_data:section_profiles
       summary: Update an employee
       description: |
-        Changes the fields sent and leaves all others as they are, like the profile form in Tajo: with the same validations, change history (shown as „API: <name of the key>“), payroll change report and notifications. The body is flat: the talent's fields, plus `applies_on` and `comment`.
+        Changes the fields sent and leaves all others as they are, like the profile form in Tajo: with the same validations, change history (shown as "API: <name of the key>"), payroll change report and notifications. The body is flat: the talent's fields, plus `applies_on` and `comment`.
 
         **Rights:** the key needs the edit right (Bearbeiten) for every field it sends. If it lacks one, the answer is `403` listing those fields, and nothing is changed. `first_name`, `name` and `job_title` can only be changed by a key that may edit all general fields.
 
@@ -709,7 +709,7 @@ paths:
         - Teams and cost centers have endpoints of their own (`/employees/{id}/units`, `/employees/{id}/cost_centers`).
         - Unknown fields, unknown or invisible references and invalid values answer `422` with the messages in `fields`.
 
-        **Planned changes:** with `applies_on` in the future, the change is planned like „Änderung planen“ in Tajo. The talent stays as it is until that day, and the answer is `202 Accepted` with the planned changes. Without `applies_on`, or with today or a past date, the change is saved right away. `comment` is shown to HR and payroll with the change.
+        **Planned changes:** with `applies_on` in the future, the change is planned like "Plan change" in Tajo. The talent stays as it is until that day, and the answer is `202 Accepted` with the planned changes. Without `applies_on`, or with today or a past date, the change is saved right away. `comment` is shown to HR and payroll with the change.
       parameters:
         - $ref: '#/components/parameters/EmployeeId'
       tags:
@@ -897,7 +897,7 @@ paths:
     post:
       x-tajo-scope: personal_data:section_hr_units
       summary: Add an employee to a unit
-      description: Adds the talent to a unit (team) of the talent's sub company, like „Team zuordnen“ on the profile. The talent joins as `member`. As in Tajo, a talent without a primary unit gets this one as primary unit, which also sets their supervisor, and the unit's default cost center is assigned if the talent has no current cost center.
+      description: Adds the talent to a unit (team) of the talent's sub company, like "Assign team" on the profile. The talent joins as `member`. As in Tajo, a talent without a primary unit gets this one as primary unit, which also sets their supervisor, and the unit's default cost center is assigned if the talent has no current cost center.
       parameters:
         - $ref: '#/components/parameters/EmployeeId'
       tags:
@@ -982,7 +982,7 @@ paths:
     get:
       x-tajo-scope: personal_data:section_profiles
       summary: List an employee's documents
-      description: Returns the current version of each document in the talent's personnel file, newest first, from the folders the key may see (Personalakten › Dokumente). Only metadata; download the file through `file_url`.
+      description: Returns the current version of each document in the talent's personnel file, newest first, from the folders the key may see (Personnel files › Documents). Only metadata; download the file through `file_url`.
       parameters:
         - $ref: '#/components/parameters/EmployeeId'
         - $ref: '#/components/parameters/Page'
@@ -1163,7 +1163,7 @@ paths:
       x-tajo-scope: personal_data:profile_skills:edit
       summary: Assign a qualification to an employee
       description: |
-        Assigns a qualification of the company's catalog to the talent with its first proof, like „Qualifikation hinzufügen“ on the profile. A qualification the talent had before and that was archived comes back. A qualification the talent already has answers `422`; record a renewal with `POST /employees/{id}/qualifications/{qualification_id}/trainings` instead.
+        Assigns a qualification of the company's catalog to the talent with its first proof, like "Add qualification" on the profile. A qualification the talent had before and that was archived comes back. A qualification the talent already has answers `422`; record a renewal with `POST /employees/{id}/qualifications/{qualification_id}/trainings` instead.
 
         Needs the edit right (Bearbeiten) for Skill Center. The response is the assignment as `GET /employees/{id}/qualifications` lists it.
       parameters:
@@ -1421,7 +1421,7 @@ paths:
     post:
       x-tajo-scope: personal_data:profile_skills:edit
       summary: Give a talent a skill
-      description: Adds a skill of the catalog to the talent, like „Kompetenz hinzufügen“ in the profile, inside the skill set „Allgemein“ when the skill belongs to it. `level` (default 1) must be one of the skill's levels above 0; a level above 1 is recorded as a change in the skill's history. A skill the talent already has is refused with `422`.
+      description: Adds a skill of the catalog to the talent, like "Add skill" on the profile, inside the general skill set when the skill belongs to it. `level` (default 1) must be one of the skill's levels above 0; a level above 1 is recorded as a change in the skill's history. A skill the talent already has is refused with `422`.
       parameters:
         - $ref: '#/components/parameters/EmployeeId'
       tags:
@@ -1562,7 +1562,7 @@ paths:
     post:
       x-tajo-scope: personal_data:section_skills:admin
       summary: Create a skill
-      description: Adds a skill to the catalog, as under Einstellungen › Skills, with the default levels 0 (Keine Kenntnisse) to 5 (Experte). Needs „Auch den Skill-Katalog pflegen“.
+      description: Adds a skill to the catalog, as under Settings › Skills, with the default levels 0 (no knowledge) to 5 (expert). Needs the right to also maintain the skill catalog.
       tags:
         - Skills
       requestBody:
@@ -1617,7 +1617,7 @@ paths:
     patch:
       x-tajo-scope: personal_data:section_skills:admin
       summary: Update a skill
-      description: Changes only the fields sent. Needs „Auch den Skill-Katalog pflegen“.
+      description: Changes only the fields sent. Needs the right to also maintain the skill catalog.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -1655,7 +1655,7 @@ paths:
     delete:
       x-tajo-scope: personal_data:section_skills:admin
       summary: Archive a skill
-      description: Archives the skill as Tajo does. It leaves the catalog; talents keep it in their history. Needs „Auch den Skill-Katalog pflegen“.
+      description: Archives the skill as Tajo does. It leaves the catalog; talents keep it in their history. Needs the right to also maintain the skill catalog.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -1842,7 +1842,7 @@ paths:
       x-tajo-scope: personal_data:profile_skills:edit
       summary: Record a completed instruction training
       description: |
-        Records that the talent completed the instruction, like „manuell bestätigen“ on the profile, without a confirming person; the company's audit log names the key. `instruction_id` is the id of the talent's assignment (`id` in `GET /employees/{id}/instructions`), not the catalog id. Archived assignments answer `404`.
+        Records that the talent completed the instruction, like "Confirm manually" on the profile, without a confirming person; the company's audit log names the key. `instruction_id` is the id of the talent's assignment (`id` in `GET /employees/{id}/instructions`), not the catalog id. Archived assignments answer `404`.
 
         Needs the edit right (Bearbeiten) for Skill Center. The response is the updated assignment.
       parameters:
@@ -2353,7 +2353,7 @@ paths:
       description: |
         One row per talent that matches the report's filters, sorted by last and first name, with the values of the
         columns the key sees. With `as_of`, only talents employed that day (by start and leaving date), with the
-        values they had then and the cost centers assigned then, like „Stichtag“ on the report page. The filters
+        values they had then and the cost centers assigned then, like the reference date on the report page. The filters
         apply to today's values, as in Tajo, except a filter on cost centers, which uses the cost centers assigned
         that day.
 
@@ -2561,11 +2561,11 @@ paths:
       x-tajo-scope: personal_data:section_employee_assets:edit
       summary: Create an asset
       description: |
-        Creates an asset in a category, as under Arbeitsmittel in Tajo. Needs „Sehen und ändern“ for Arbeitsmittel.
+        Creates an asset in a category, as under Assets in Tajo. Needs the right to view and edit assets.
 
         `meta_values` takes the values of the category's fields as an object by field key; `GET /asset_categories` lists the categories with their fields. Keys that are not fields of the category, dates that are not ISO 8601, numbers that are not numbers, whole-number fields (`integer`) with decimals, yes/no fields that are not `true` or `false` (other kinds don't take `true` or `false`), values that are not among a selection field's options and person fields that are not the membership id of a talent the key sees under assets are refused with `422`, naming each field as `meta_values.<key>`. Fields the endpoint doesn't take are refused with `422` as well. Values of fields marked unique must not be taken by another asset of the category; a taken value is refused with `422` at `meta_values.<key>`.
 
-        The asset's history in Tajo names the key as „API: <name of the key>“. Handing an asset to a talent stays in Tajo, with its handover protocol.
+        The asset's history in Tajo names the key as "API: <name of the key>". Handing an asset to a talent stays in Tajo, with its handover protocol.
       tags:
         - Assets
       requestBody:
@@ -2623,7 +2623,7 @@ paths:
     patch:
       x-tajo-scope: personal_data:section_employee_assets:edit
       summary: Update an asset
-      description: Changes only the fields sent. In `meta_values`, the keys sent change, `null` empties a field and the other fields stay as they are. Moving the asset to another category (`category_id`) drops the values of the old category's fields. The rules of `POST /assets` apply. Needs „Sehen und ändern“ for Arbeitsmittel.
+      description: Changes only the fields sent. In `meta_values`, the keys sent change, `null` empties a field and the other fields stay as they are. Moving the asset to another category (`category_id`) drops the values of the old category's fields. The rules of `POST /assets` apply. Needs the right to view and edit assets.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -2656,7 +2656,7 @@ paths:
     delete:
       x-tajo-scope: personal_data:section_employee_assets:edit
       summary: Delete an asset
-      description: Deletes the asset like „Löschen“ in Tajo. It is no longer listed and answers `404`. An asset a talent holds can't be deleted (`422`); take it back in Tajo first. Needs „Sehen und ändern“ for Arbeitsmittel.
+      description: Deletes the asset like "Delete" in Tajo. It is no longer listed and answers `404`. An asset a talent holds can't be deleted (`422`); take it back in Tajo first. Needs the right to view and edit assets.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -2722,7 +2722,7 @@ paths:
     post:
       x-tajo-scope: personal_data:section_employee_asset_categories:admin
       summary: Create an asset category
-      description: Creates a category, as under Einstellungen › Arbeitsmittel in Tajo. It starts without fields; add them with `POST /asset_categories/{id}/fields`. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      description: Creates a category, as under Settings › Assets in Tajo. It starts without fields; add them with `POST /asset_categories/{id}/fields`. Needs the right to view assets and to also maintain their categories.
       tags:
         - Asset Categories
       requestBody:
@@ -2783,7 +2783,7 @@ paths:
     patch:
       x-tajo-scope: personal_data:section_employee_asset_categories:admin
       summary: Update an asset category
-      description: Changes a category's name or kind. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      description: Changes a category's name or kind. Needs the right to view assets and to also maintain their categories.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -2826,7 +2826,7 @@ paths:
     delete:
       x-tajo-scope: personal_data:section_employee_asset_categories:admin
       summary: Delete an asset category
-      description: Deletes a category with its fields. Only works once the category has no assets left, also no deleted ones, whose history would go with it; otherwise the answer is `422` and nothing is deleted. Move its assets to another category (`PATCH /assets/{id}` with `category_id`). In Tajo itself, deleting a category also deletes all its assets after a confirmation; the API never does that. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      description: Deletes a category with its fields. Only works once the category has no assets left, also no deleted ones, whose history would go with it; otherwise the answer is `422` and nothing is deleted. Move its assets to another category (`PATCH /assets/{id}` with `category_id`). In Tajo itself, deleting a category also deletes all its assets after a confirmation; the API never does that. Needs the right to view assets and to also maintain their categories.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -2864,7 +2864,7 @@ paths:
     post:
       x-tajo-scope: personal_data:section_employee_asset_categories:admin
       summary: Add a field to a category
-      description: Adds a field, as under Einstellungen › Arbeitsmittel in Tajo. Tajo creates its `key`, which assets then use in `meta_values`. A `selection` field needs `options`; `unique` is refused while values are already used more than once. Fields the endpoint doesn't take are refused with `422`. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      description: Adds a field, as under Settings › Assets in Tajo. Tajo creates its `key`, which assets then use in `meta_values`. A `selection` field needs `options`; `unique` is refused while values are already used more than once. Fields the endpoint doesn't take are refused with `422`. Needs the right to view assets and to also maintain their categories.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -2939,7 +2939,7 @@ paths:
     patch:
       x-tajo-scope: personal_data:section_employee_asset_categories:admin
       summary: Update a field
-      description: Changes only what was sent. The `kind` can't be changed while assets that aren't deleted hold a value in the field (`422`), because the values would be read differently. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      description: Changes only what was sent. The `kind` can't be changed while assets that aren't deleted hold a value in the field (`422`), because the values would be read differently. Needs the right to view assets and to also maintain their categories.
       parameters:
         - $ref: '#/components/parameters/Id'
         - name: field
@@ -2993,7 +2993,7 @@ paths:
     delete:
       x-tajo-scope: personal_data:section_employee_asset_categories:admin
       summary: Remove a field
-      description: Removes the field as Tajo does. The assets keep their values, but they are no longer shown and can't be changed. Needs „Sehen“ for Arbeitsmittel and „Auch die Kategorien pflegen“.
+      description: Removes the field as Tajo does. The assets keep their values, but they are no longer shown and can't be changed. Needs the right to view assets and to also maintain their categories.
       parameters:
         - $ref: '#/components/parameters/Id'
         - name: field
@@ -3056,9 +3056,9 @@ paths:
       x-tajo-scope: personal_data:section_company:admin
       summary: Create a sub company
       description: |
-        Creates a sub company, as under Einstellungen › Geschäftseinheiten in Tajo. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen. The name must be unique within the company. The sub company comes with a first work site „Hauptsitz“.
+        Creates a sub company, as under Settings › Business units in Tajo. Needs the right to view and edit sub companies, work sites, divisions and cost centers. The name must be unique within the company. The sub company comes with a first work site named `Hauptsitz` (head office).
 
-        The key's rights for talents are set per sub company. For a new sub company they start empty: an admin grants them on the key in Tajo before the key can create or read talents there. A key granted a Sparte reaches the new sub company as soon as an admin adds it to that Sparte in Tajo.
+        The key's rights for talents are set per sub company. For a new sub company they start empty: an admin grants them on the key in Tajo before the key can create or read talents there. A key granted a sub company group reaches the new sub company as soon as an admin adds it to that group in Tajo.
       tags:
         - Sub Companies
       requestBody:
@@ -3074,7 +3074,7 @@ paths:
                   type: string
                 sub_company_group_id:
                   type: [string, 'null']
-                  description: The Sparte the sub company belongs to. Only for companies with Sparten; others answer `422`.
+                  description: The sub company group the sub company belongs to. Only for companies with sub company groups enabled; others answer `422`.
             example:
               name: "Tajo Nord GmbH"
       responses:
@@ -3127,9 +3127,9 @@ paths:
       x-tajo-scope: personal_data:section_company:admin
       summary: Update a sub company
       description: |
-        Renames a sub company or moves it into another Sparte. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+        Renames a sub company or moves it into another sub company group. Needs the right to view and edit sub companies, work sites, divisions and cost centers.
 
-        `sub_company_group_id` puts the sub company into a Sparte, `null` takes it out. Only companies with Sparten take this field; others answer `422`. Keys and teams granted the new Sparte reach its talents right away; those that reached them only through the old Sparte lose them.
+        `sub_company_group_id` puts the sub company into a group, `null` takes it out. Only companies with sub company groups enabled take this field; others answer `422`. Keys and teams granted the new group reach its talents right away; those that reached them only through the old group lose them.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -3145,7 +3145,7 @@ paths:
                   type: string
                 sub_company_group_id:
                   type: [string, 'null']
-                  description: The Sparte the sub company belongs to, `null` for none. Only for companies with Sparten.
+                  description: The sub company group the sub company belongs to, `null` for none. Only for companies with sub company groups enabled.
             example:
               name: "Tajo Nord GmbH & Co. KG"
               sub_company_group_id: "cd123456-7890-1234-5678-9abcdef01234"
@@ -3171,7 +3171,7 @@ paths:
     delete:
       x-tajo-scope: personal_data:section_company:admin
       summary: Delete a sub company
-      description: Deletes a sub company with its work sites and units. Only works while no talent belongs to it and nothing else in Tajo still uses it (e.g. cost centers, also archived ones, payroll handovers or absence blackout periods); otherwise the answer is `422` and nothing is deleted. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      description: Deletes a sub company with its work sites and units. Only works while no talent belongs to it and nothing else in Tajo still uses it (e.g. cost centers, also archived ones, payroll handovers or absence blackout periods); otherwise the answer is `422` and nothing is deleted. Needs the right to view and edit sub companies, work sites, divisions and cost centers.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -3189,17 +3189,17 @@ paths:
   /sub_company_groups:
     get:
       x-tajo-scope: personal_data
-      summary: List all Sparten
+      summary: List all sub company groups
       description: |
-        Sparten bundle the sub companies of a group of companies, as under Einstellungen › Geschäftseinheiten in Tajo. Rights granted for a Sparte cover all its sub companies, also ones added later (see Access rights).
+        Sub company groups bundle sub companies, e.g. the companies of one division in a group of companies, as under Settings › Business units in Tajo. Rights granted for a group cover all its sub companies, also ones added later (see Access rights).
 
-        Sparten are only available to companies that use them; for others every `/sub_company_groups` endpoint answers `403`.
+        Sub company groups are only available to companies that have them enabled; for others every `/sub_company_groups` endpoint answers `403`.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
         - $ref: '#/components/parameters/UpdatedSince'
       tags:
-        - Sparten
+        - Sub Company Groups
       responses:
         '200':
           description: OK, ordered by name
@@ -3233,11 +3233,11 @@ paths:
           $ref: '#/components/responses/403'
     post:
       x-tajo-scope: personal_data:section_company:admin
-      summary: Create a Sparte
+      summary: Create a sub company group
       description: |
-        Creates a Sparte. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen. The name must be unique within the company. `sub_company_ids` puts these sub companies into the new Sparte, also taking them out of another one.
+        Creates a sub company group. Needs the right to view and edit sub companies, work sites, divisions and cost centers. The name must be unique within the company. `sub_company_ids` puts these sub companies into the new group, also taking them out of another one.
       tags:
-        - Sparten
+        - Sub Company Groups
       requestBody:
         required: true
         content:
@@ -3259,7 +3259,7 @@ paths:
               sub_company_ids: ["ab123456-7890-1234-5678-9abcdef01234"]
       responses:
         '201':
-          description: The Sparte was created
+          description: The sub company group was created
           content:
             application/json:
               schema:
@@ -3278,11 +3278,11 @@ paths:
   /sub_company_groups/{id}:
     get:
       x-tajo-scope: personal_data
-      summary: Retrieve a Sparte
+      summary: Retrieve a sub company group
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
-        - Sparten
+        - Sub Company Groups
       responses:
         '200':
           description: OK
@@ -3302,15 +3302,15 @@ paths:
           $ref: '#/components/responses/404'
     patch:
       x-tajo-scope: personal_data:section_company:admin
-      summary: Update a Sparte
+      summary: Update a sub company group
       description: |
-        Renames a Sparte or replaces its sub companies. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+        Renames a sub company group or replaces its sub companies. Needs the right to view and edit sub companies, work sites, divisions and cost centers.
 
-        `sub_company_ids` is the complete new list: sub companies left out leave the Sparte, `[]` empties it. Without `sub_company_ids` the sub companies stay. Keys and teams that reached talents only through the Sparte lose those of sub companies that leave it.
+        `sub_company_ids` is the complete new list: sub companies left out leave the group, `[]` empties it. Without `sub_company_ids` the sub companies stay. Keys and teams that reached talents only through the group lose those of sub companies that leave it.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
-        - Sparten
+        - Sub Company Groups
       requestBody:
         required: true
         content:
@@ -3328,7 +3328,7 @@ paths:
               sub_company_ids: ["ab123456-7890-1234-5678-9abcdef01234", "ef123456-7890-1234-5678-9abcdef01234"]
       responses:
         '200':
-          description: The Sparte was changed
+          description: The sub company group was changed
           content:
             application/json:
               schema:
@@ -3347,15 +3347,15 @@ paths:
           $ref: '#/components/responses/422'
     delete:
       x-tajo-scope: personal_data:section_company:admin
-      summary: Delete a Sparte
-      description: Deletes a Sparte. Only works while no sub company belongs to it; otherwise the answer is `422` and nothing is deleted. Rights granted for the Sparte are removed with it. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      summary: Delete a sub company group
+      description: Deletes a sub company group. Only works while no sub company belongs to it; otherwise the answer is `422` and nothing is deleted. Rights granted for the group are removed with it. Needs the right to view and edit sub companies, work sites, divisions and cost centers.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
-        - Sparten
+        - Sub Company Groups
       responses:
         '204':
-          description: The Sparte was deleted
+          description: The sub company group was deleted
         '403':
           $ref: '#/components/responses/403'
         '404':
@@ -3410,7 +3410,7 @@ paths:
     post:
       x-tajo-scope: personal_data:section_company:admin
       summary: Create a work site
-      description: Adds a work site to a sub company, as under Einstellungen › Geschäftseinheiten. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      description: Adds a work site to a sub company, as under Settings › Business units. Needs the right to view and edit sub companies, work sites, divisions and cost centers.
       tags:
         - Work Sites
       requestBody:
@@ -3500,7 +3500,7 @@ paths:
     patch:
       x-tajo-scope: personal_data:section_company:admin
       summary: Update a work site
-      description: Changes only the fields sent. The sub company can't be changed. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      description: Changes only the fields sent. The sub company can't be changed. Needs the right to view and edit sub companies, work sites, divisions and cost centers.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -3550,7 +3550,7 @@ paths:
     delete:
       x-tajo-scope: personal_data:section_company:admin
       summary: Delete a work site
-      description: Deletes a work site. Only works while no talent is assigned to it and nothing else in Tajo still uses it (e.g. imports, absence blackout periods or feedback answers), and never for the last work site of a sub company (`422`). Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      description: Deletes a work site. Only works while no talent is assigned to it and nothing else in Tajo still uses it (e.g. imports, absence blackout periods or feedback answers), and never for the last work site of a sub company (`422`). Needs the right to view and edit sub companies, work sites, divisions and cost centers.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -3608,7 +3608,7 @@ paths:
     post:
       x-tajo-scope: personal_data:section_company:admin
       summary: Create a division
-      description: Creates a division, as under Einstellungen › Abteilungen in Tajo. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      description: Creates a division, as under Settings › Divisions in Tajo. Needs the right to view and edit sub companies, work sites, divisions and cost centers.
       tags:
         - Divisions
       requestBody:
@@ -3677,7 +3677,7 @@ paths:
     patch:
       x-tajo-scope: personal_data:section_company:admin
       summary: Update a division
-      description: Changes a division's name or position. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      description: Changes a division's name or position. Needs the right to view and edit sub companies, work sites, divisions and cost centers.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -3718,7 +3718,7 @@ paths:
     delete:
       x-tajo-scope: personal_data:section_company:admin
       summary: Delete a division
-      description: Deletes a division. Only works while no person belongs to it, also no former or deleted talent, and no job posting; otherwise the answer is `422` and nothing is deleted. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen.
+      description: Deletes a division. Only works while no person belongs to it, also no former or deleted talent, and no job posting; otherwise the answer is `422` and nothing is deleted. Needs the right to view and edit sub companies, work sites, divisions and cost centers.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -3766,7 +3766,7 @@ paths:
     post:
       x-tajo-scope: personal_data:section_hr_units
       summary: Create a unit
-      description: Creates a unit (team) in the org chart, as in Tajo. Needs the right „Teams und Zuordnungen pflegen“. `sub_company_id` is required when the company has more than one sub company; a parent unit must belong to the same sub company.
+      description: Creates a unit (team) in the org chart, as in Tajo. Needs the right to maintain teams and assignments. `sub_company_id` is required when the company has more than one sub company; a parent unit must belong to the same sub company.
       tags:
         - Units
       requestBody:
@@ -3835,7 +3835,7 @@ paths:
       x-tajo-scope: personal_data:section_hr_units
       summary: Update a unit
       description: |
-        Renames a unit or moves it in the org chart. Needs the right „Teams und Zuordnungen pflegen“. The parent must belong to the unit's sub company and can't be the unit itself or a unit below it; `parent_id: null` makes it a top-level unit. The sub company can't be changed.
+        Renames a unit or moves it in the org chart. Needs the right to maintain teams and assignments. The parent must belong to the unit's sub company and can't be the unit itself or a unit below it; `parent_id: null` makes it a top-level unit. The sub company can't be changed.
       parameters:
         - name: id
           in: path
@@ -3909,7 +3909,7 @@ paths:
     post:
       x-tajo-scope: personal_data:section_company:admin
       summary: Create a cost center
-      description: Creates a cost center, as under Einstellungen › Allgemein in Tajo. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen. The key must be unique within the sub company, also among its archived cost centers.
+      description: Creates a cost center, as under Settings › General in Tajo. Needs the right to view and edit sub companies, work sites, divisions and cost centers. The key must be unique within the sub company, also among its archived cost centers.
       tags:
         - Cost Centers
       requestBody:
@@ -3973,7 +3973,7 @@ paths:
     patch:
       x-tajo-scope: personal_data:section_company:admin
       summary: Update a cost center
-      description: Changes a cost center's key or name. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen. The sub company can't be changed.
+      description: Changes a cost center's key or name. Needs the right to view and edit sub companies, work sites, divisions and cost centers. The sub company can't be changed.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -4038,7 +4038,7 @@ paths:
     get:
       x-tajo-scope: personal_data:section_absences
       summary: List all absence types
-      description: Returns the company's active absence types in Tajo's order, e.g. to map them to another system. `sensitive` marks types (sickness and the like) whose name a key only sees with „Sensible Arten mit Namen sehen“.
+      description: Returns the company's active absence types in Tajo's order, e.g. to map them to another system. `sensitive` marks types (sickness and the like) whose name a key only sees with the option to see sensitive types by name.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
@@ -4091,9 +4091,9 @@ paths:
       x-tajo-scope: personal_data:section_absences
       summary: List absences
       description: |
-        Returns the absences of the talents the key's right „Abwesenheiten“ covers, ordered by start date. Absences of all statuses are listed unless filtered by `status`.
+        Returns the absences of the talents the key's absences right covers, ordered by start date. Absences of all statuses are listed unless filtered by `status`.
 
-        Sickness and other sensitive types are only shown by name to keys with „Sensible Arten mit Namen sehen“; for other keys `absence_type` is `null`, so the absence only shows that the talent is away. Notes, evidence and continued pay are never part of the API.
+        Sickness and other sensitive types are only shown by name to keys with the option to see sensitive types by name; for other keys `absence_type` is `null`, so the absence only shows that the talent is away. Notes, evidence and continued pay are never part of the API.
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PerPage'
@@ -4152,7 +4152,7 @@ paths:
     get:
       x-tajo-scope: personal_data:section_absences
       summary: Retrieve an absence
-      description: Retrieve an absence of a talent the key's right „Abwesenheiten“ covers. Sensitive types follow the same rule as in the list.
+      description: Retrieve an absence of a talent the key's absences right covers. Sensitive types follow the same rule as in the list.
       parameters:
         - $ref: '#/components/parameters/Id'
       tags:
@@ -4175,7 +4175,7 @@ paths:
       x-tajo-scope: personal_data:section_absences
       summary: List absence balances
       description: |
-        Returns the figures of one absence account type for one year per talent, the same as Abwesenheiten › Konten in Tajo: entitlement, taken, booked and remaining balance. Talents are those the key's right „Abwesenheiten“ covers who have an account for the year or are employed during it, ordered by last name. Talents without an account for the year have `null` values. Not paginated.
+        Returns the figures of one absence account type for one year per talent, the same as Absences › Accounts in Tajo: entitlement, taken, booked and remaining balance. Talents are those the key's absences right covers who have an account for the year or are employed during it, ordered by last name. Talents without an account for the year have `null` values. Not paginated.
 
         Values are in days (working days) or hours, as `absence_account_type.unit` says, rounded to three decimals.
       parameters:
@@ -4697,7 +4697,7 @@ webhooks:
     post:
       summary: talent.notice_recorded
       description: |
-        A notice date („Kündigung zugegangen am“) was entered for a talent. `exit_reason` and `leaves_on` are empty when the key may not see these fields.
+        A notice date (the date the notice was received) was entered for a talent. `exit_reason` and `leaves_on` are empty when the key may not see these fields.
 
         Sent for talents the key sees.
       tags:
@@ -4771,7 +4771,7 @@ webhooks:
       description: |
         An application was received: through the career site, by email, through the API or entered by hand.
 
-        Sent to keys with the right „Recruiting“. The event has no talent yet and names no applicant data; fetch details in Tajo.
+        Sent to keys with the recruiting right. The event has no talent yet and names no applicant data; fetch details in Tajo.
       tags:
         - Webhook Events
       parameters:
@@ -4808,7 +4808,7 @@ webhooks:
       description: |
         An application was moved to another stage, also to a stage of another job.
 
-        Sent to keys with the right „Recruiting“. The event has no talent yet and names no applicant data; fetch details in Tajo.
+        Sent to keys with the recruiting right. The event has no talent yet and names no applicant data; fetch details in Tajo.
       tags:
         - Webhook Events
       parameters:
@@ -4846,7 +4846,7 @@ webhooks:
       description: |
         An application was rejected.
 
-        Sent to keys with the right „Recruiting“. The event has no talent yet and names no applicant data; fetch details in Tajo.
+        Sent to keys with the recruiting right. The event has no talent yet and names no applicant data; fetch details in Tajo.
       tags:
         - Webhook Events
       parameters:
@@ -4883,7 +4883,7 @@ webhooks:
       description: |
         A job went online, also after a pause.
 
-        Sent to keys with the right „Recruiting“. The event has no talent yet and names no applicant data; fetch details in Tajo.
+        Sent to keys with the recruiting right. The event has no talent yet and names no applicant data; fetch details in Tajo.
       tags:
         - Webhook Events
       parameters:
@@ -4918,7 +4918,7 @@ webhooks:
       description: |
         A job was archived and is no longer online.
 
-        Sent to keys with the right „Recruiting“. The event has no talent yet and names no applicant data; fetch details in Tajo.
+        Sent to keys with the recruiting right. The event has no talent yet and names no applicant data; fetch details in Tajo.
       tags:
         - Webhook Events
       parameters:
@@ -4953,7 +4953,7 @@ webhooks:
       description: |
         An application was accepted and a talent created from it. The talent also gets `talent.created`.
 
-        Sent for talents the key sees, with the right „Recruiting“.
+        Sent for talents the key sees, with the recruiting right.
       tags:
         - Webhook Events
       parameters:
@@ -4990,7 +4990,7 @@ webhooks:
       description: |
         An absence was requested.
 
-        Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+        Sent with the absences right for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
       tags:
         - Webhook Events
       parameters:
@@ -5029,7 +5029,7 @@ webhooks:
       description: |
         An absence was reported, e.g. a sick note.
 
-        Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+        Sent with the absences right for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
       tags:
         - Webhook Events
       parameters:
@@ -5068,7 +5068,7 @@ webhooks:
       description: |
         An absence was approved, or entered without approval.
 
-        Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+        Sent with the absences right for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
       tags:
         - Webhook Events
       parameters:
@@ -5107,7 +5107,7 @@ webhooks:
       description: |
         An absence request was rejected.
 
-        Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+        Sent with the absences right for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
       tags:
         - Webhook Events
       parameters:
@@ -5146,7 +5146,7 @@ webhooks:
       description: |
         An absence was cancelled.
 
-        Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+        Sent with the absences right for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
       tags:
         - Webhook Events
       parameters:
@@ -5189,7 +5189,7 @@ webhooks:
         - It is shortened or cancelled and gives days back: each part with the returned days is a new absence with `absence.changed`, `replaces_absence_id` naming the interrupted vacation.
         - It is shortened: the sick report itself gets `absence.changed` with its new `ends_on` and `replaces_absence_id` `null`.
 
-        Not every event names the absence it replaces, and events may arrive in a different order; fetch `GET /absences` for the talent when in doubt. Sent with the right „Abwesenheiten“ for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
+        Not every event names the absence it replaces, and events may arrive in a different order; fetch `GET /absences` for the talent when in doubt. Sent with the absences right for the talent's sub company. `absence_type_id` is `null` for sensitive types unless the key may see them by name.
       tags:
         - Webhook Events
       parameters:
@@ -5491,7 +5491,7 @@ webhooks:
       description: |
         A talent gained or renewed a qualification.
 
-        Sent for talents the key sees, with the right „Skill Center“.
+        Sent for talents the key sees, with the Skill Center right.
       tags:
         - Webhook Events
       parameters:
@@ -5529,7 +5529,7 @@ webhooks:
       description: |
         A talent's qualification expires soon.
 
-        Sent for talents the key sees, with the right „Skill Center“.
+        Sent for talents the key sees, with the Skill Center right.
       tags:
         - Webhook Events
       parameters:
@@ -5567,7 +5567,7 @@ webhooks:
       description: |
         A talent's qualification expired.
 
-        Sent for talents the key sees, with the right „Skill Center“.
+        Sent for talents the key sees, with the Skill Center right.
       tags:
         - Webhook Events
       parameters:
@@ -5605,7 +5605,7 @@ webhooks:
       description: |
         A talent's safety instruction expires soon, or has to be repeated because of a new revision.
 
-        Sent for talents the key sees, with the right „Skill Center“.
+        Sent for talents the key sees, with the Skill Center right.
       tags:
         - Webhook Events
       parameters:
@@ -5642,7 +5642,7 @@ webhooks:
       description: |
         A talent's safety instruction expired.
 
-        Sent for talents the key sees, with the right „Skill Center“.
+        Sent for talents the key sees, with the Skill Center right.
       tags:
         - Webhook Events
       parameters:
@@ -5679,7 +5679,7 @@ webhooks:
       description: |
         A feedback conversation was held and confirmed, also automatically after the grace period. Confidential conversations send nothing.
 
-        Sent for talents the key sees, with the right „Feedback“.
+        Sent for talents the key sees, with the feedback right.
       tags:
         - Webhook Events
       parameters:
@@ -5786,7 +5786,7 @@ webhooks:
     post:
       summary: automation.signal
       description: |
-        Sent by the step „Webhook auslösen“ of an automation in Tajo, once per talent the automation runs for. `label` is the label chosen in the step, so your system can tell several automations apart. Fetch further details about the talent through the API.
+        Sent by the step "Trigger webhook" of an automation in Tajo, once per talent the automation runs for. `label` is the label chosen in the step, so your system can tell several automations apart. Fetch further details about the talent through the API.
 
         Sent for talents the key sees.
       tags:
@@ -6968,7 +6968,7 @@ components:
           description: The tax identification number
         child_allowance:
           type: [string, number, "null"]
-          description: Child allowances (Kinderfreibeträge). Returned as text, e.g. `"1.5"`; send a number or text (a decimal comma works too).
+          description: Child allowances. Returned as text, e.g. `"1.5"`; send a number or text (a decimal comma works too).
         single_parent:
           type: boolean
         social_security_number:
@@ -7892,7 +7892,7 @@ components:
           example: "Tajo GmbH"
         sub_company_group_id:
           type: [string, 'null']
-          description: The Sparte the sub company belongs to, `null` without one (always `null` for companies without Sparten)
+          description: The sub company group the sub company belongs to, `null` without one (always `null` for companies without sub company groups)
           example: "cd123456-7890-1234-5678-9abcdef01234"
         created_at:
           type: string
@@ -7918,13 +7918,13 @@ components:
           example: "cd123456-7890-1234-5678-9abcdef01234"
         name:
           type: string
-          description: The name of the Sparte
+          description: The name of the sub company group
           example: "Infrastruktur"
         sub_company_ids:
           type: array
           items:
             type: string
-          description: The sub companies in the Sparte
+          description: The sub companies in the group
           example: ["ab123456-7890-1234-5678-9abcdef01234"]
         created_at:
           type: string
@@ -7935,7 +7935,7 @@ components:
           type: string
           format: date-time
           readOnly: true
-          description: When the Sparte was last renamed or a sub company joined or left it, so `updated_since` also finds Sparten whose `sub_company_ids` changed.
+          description: When the group was last renamed or a sub company joined or left it, so `updated_since` also finds groups whose `sub_company_ids` changed.
           example: "2026-12-07T10:30:00.000+01:00"
 
     Unit:
@@ -8165,7 +8165,7 @@ components:
           type: boolean
         sensitive:
           type: boolean
-          description: Sickness and similar types. Absences of these types only show their type to keys with „Sensible Arten mit Namen sehen“.
+          description: Sickness and similar types. Absences of these types only show their type to keys with the option to see sensitive types by name.
         created_at:
           type: string
           format: date-time
@@ -8503,7 +8503,7 @@ components:
           format: uuid
         exit_reason:
           type: [string, "null"]
-          description: The value of the field „Austrittsgrund“, e.g. `resignation`, `dismissal` or `fixed_term_end`
+          description: The exit reason, e.g. `resignation`, `dismissal` or `fixed_term_end`
         leaves_on:
           type: [string, "null"]
           format: date
