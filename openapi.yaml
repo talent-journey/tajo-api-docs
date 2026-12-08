@@ -7935,7 +7935,7 @@ components:
           type: string
           format: date-time
           readOnly: true
-          description: When the Sparte was last renamed. Moving sub companies changes the `updated_at` of the sub companies, not of the Sparte.
+          description: When the Sparte was last renamed or a sub company joined or left it, so `updated_since` also finds Sparten whose `sub_company_ids` changed.
           example: "2026-12-07T10:30:00.000+01:00"
 
     Unit:
