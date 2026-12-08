@@ -145,7 +145,7 @@ tags:
       - A connection always belongs to one company. People in several companies connect once per company.
 info:
   title: Tajo API
-  version: 1.6.0  # Increment this with each deployment
+  version: 1.6.1  # Increment this with each deployment
   x-logo:
     url: "logo.png"
 
@@ -208,7 +208,7 @@ info:
 
     ## Creating an API Access Key
     Access keys can be created (and revoked) through the Tajo Admin UI under
-    **Einstellungen › Zugriffsrechte › API Access Keys**.
+    **Einstellungen › Schnittstellen › API Access Keys**.
     If you do not have the rights to do that on your own, please ask your Tajo admin
     to create an access key for you.
 
@@ -220,7 +220,7 @@ info:
     - **Career site** (`career`): job postings, application fields and creating job applications. Made for
       agencies that build a career site or website. Such a key never sees personal data.
     - **Personal data:** the key gets rights of its own. An admin sets them on the key in Tajo under
-      **Einstellungen › Zugriffsrechte › API Access Keys › Rechte für Personaldaten**, with the same checkboxes
+      **Einstellungen › Schnittstellen › API Access Keys › Rechte für Personaldaten**, with the same checkboxes
       as the rights of a team of people. A new key with personal data starts without any rights.
 
     Every endpoint answers exactly as Tajo would answer a person with these rights: which talents (per sub
@@ -252,6 +252,11 @@ info:
 
     **Talents:** a key reaches the talents of the sub companies for which the admin chose „Alle Talente“. Other
     talents answer `404 Not Found`, as if they didn't exist.
+
+    **Sparten:** companies that bundle their sub companies into Sparten (groups of companies) can grant a key a
+    whole Sparte instead of single sub companies. The key then reaches the talents of every sub company in that
+    Sparte, also of sub companies added to it later, and loses them when a sub company leaves the Sparte. The API
+    doesn't show Sparten; it answers exactly as for the sub companies they cover.
 
     **Fields:** talent responses leave out every field the key may not see. `id`, `first_name`, `name`,
     `job_title`, `created_at` and `updated_at` are always included. Filtering by a field the key may not see is
@@ -518,7 +523,7 @@ paths:
       x-tajo-scope: personal_data:section_profiles
       summary: List all employees
       description: |
-        Returns the talents the key sees (the sub companies for which its rights say „Alle Talente“), ordered by first name.
+        Returns the talents the key sees (the sub companies, or Sparten, for which its rights say „Alle Talente“), ordered by first name.
         Fields the key may not see are left out of each record, see Access rights.
 
         Filters match exactly, e.g. `?stage=employee&city=Berlin`. Filtering by a field the key may not see is answered with `400 Bad Request`.
@@ -3050,7 +3055,7 @@ paths:
       description: |
         Creates a sub company, as under Einstellungen › Geschäftseinheiten in Tajo. Needs „Sehen und ändern“ for Gesellschaften, Betriebsstätten, Abteilungen und Kostenstellen. The name must be unique within the company. The sub company comes with a first work site „Hauptsitz“.
 
-        The key's rights for talents are set per sub company. For a new sub company they start empty: an admin grants them on the key in Tajo before the key can create or read talents there.
+        The key's rights for talents are set per sub company. For a new sub company they start empty: an admin grants them on the key in Tajo before the key can create or read talents there. A key granted a Sparte reaches the new sub company as soon as an admin adds it to that Sparte in Tajo.
       tags:
         - Sub Companies
       requestBody:
