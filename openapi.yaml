@@ -146,7 +146,7 @@ tags:
       - A connection always belongs to one company. People in several companies connect once per company.
 info:
   title: Tajo API
-  version: 1.7.0  # Increment this with each deployment
+  version: 1.8.0  # Increment this with each deployment
   x-logo:
     url: "logo.png"
 
@@ -2145,6 +2145,11 @@ paths:
       summary: List all job postings
       description: |
         Retrieve the job postings that applicants can see: live jobs. Paused, draft and archived jobs are not listed.
+
+        With `locale`, texts come in a further language of the career site wherever the job is translated into it,
+        and in German otherwise; `language` says which one each job is in.
+      parameters:
+        - $ref: '#/components/parameters/CareerLocale'
       tags:
         - Job Postings
       responses:
@@ -2159,13 +2164,16 @@ paths:
               examples:
                 list:
                   $ref: '#/components/examples/JobPostingList'
+        '422':
+          description: "`locale` is not a language of the career site"
 
   /career/job_postings/{id}:
     get:
       x-tajo-scope: career
       summary: Retrieve a job posting
-      description: Retrieve a job posting by its unique ID. Jobs that are not listed (see `GET /career/job_postings`) return 404.
+      description: Retrieve a job posting by its unique ID. Jobs that are not listed (see `GET /career/job_postings`) return 404. `locale` works as in the list.
       parameters:
+        - $ref: '#/components/parameters/CareerLocale'
         - name: id
           in: path
           required: true
@@ -5945,6 +5953,8 @@ components:
     JobPosting:
       value:
         id: c516a1cf-77ed-4d64-85f1-2553b051207c
+        language: "de"
+        languages: ["de", "en"]
         name: "Marketing Manager (m/w/d)"
         code: "373016"
         starts_on: "2025-10-01"
@@ -6348,6 +6358,14 @@ components:
           has_next_page: false
 
   parameters:
+    CareerLocale:
+      name: locale
+      in: query
+      required: false
+      description: A language of the career site (`de` or one of its further languages). Defaults to `de`; another value returns 422.
+      schema:
+        type: string
+        enum: ["de", "en", "fr", "pl", "uk", "tr"]
     Page:
       name: page
       in: query
@@ -7394,6 +7412,11 @@ components:
         - name
         - email
       properties:
+        locale:
+          type: string
+          description: The language the applicant applied in. Tajo stores it with the application, shows it to HR and sends mail templates in this language where they are translated. Another value is left out and listed in `warnings`.
+          enum: ["de", "en", "fr", "pl", "uk", "tr"]
+          example: "en"
         job_posting_id:
           type: string
           format: uuid
@@ -7474,6 +7497,10 @@ components:
           format: uuid
           description: Unique identifier for the created job application
           example: "f4f6d2e7-b35a-4587-a839-d05ac7cdb415"
+        locale:
+          type: string
+          description: The language of the application, only when one was sent
+          example: "en"
         message:
           type: string
           description: The application message submitted by the candidate
@@ -7533,6 +7560,17 @@ components:
       properties:
         id:
           type: string
+        language:
+          type: string
+          description: The language of the texts of this job (`name`, `description`, `body`, `custom_division`, `contact.role`, the labels of `application_forms`), the requested `locale` if the job is translated into it, else `de`. Texts without a translation stay German.
+          enum: ["de", "en", "fr", "pl", "uk", "tr"]
+          example: "de"
+        languages:
+          type: array
+          description: The languages the job is available in, German first. Links in `career_site_url` and `apply_url` lead to the version in `language` once it is published on the career site.
+          items:
+            type: string
+          example: ["de", "en"]
         name:
           type: string
           description: Name of the posting
