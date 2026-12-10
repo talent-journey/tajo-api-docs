@@ -1,6 +1,6 @@
 # AI Agent Instructions for the Tajo API Docs
 
-This repo holds the public documentation of Tajo's REST API: `openapi.yaml` (OpenAPI 3.1) rendered by Redoc in `index.html`. GitHub Pages deploys it from `main` (`.github/workflows/deploy.yml`), so whatever is pushed to `main` is public right away.
+This repo holds the public documentation of Tajo's REST API: `openapi.yaml` (OpenAPI 3.1) rendered by Scalar in `index.html`. GitHub Pages deploys it from `main` (`.github/workflows/deploy.yml`), so whatever is pushed to `main` is public right away.
 
 ## Editing the spec
 

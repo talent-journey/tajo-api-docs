@@ -144,6 +144,15 @@
       }
     `
 
+// Opened without a link to an endpoint, the docs start on the introduction with its sections listed in the sidebar.
+// Scalar has no option for that, so its toggle is clicked once the sidebar is there.
+const openedOnIntroduction = !location.hash || location.hash.startsWith('#description')
+function expandIntroduction(attempts = 40) {
+  const toggle = document.querySelector('a[href="#description/introduction"] + button[aria-expanded="false"]')
+  if (toggle) return toggle.click()
+  if (attempts > 0) setTimeout(() => expandIntroduction(attempts - 1), 50)
+}
+
     Scalar.createApiReference('#app', {
       url: 'openapi.yaml',
       theme: 'none',
@@ -159,6 +168,9 @@
       showDeveloperTools: 'never',
       defaultHttpClient: { targetKey: 'shell', clientKey: 'curl' },
       metaData: { title: 'Tajo API' },
+      // Opens on the introduction instead of the first group of endpoints
+      defaultOpenFirstTag: false,
+      onLoaded: () => { if (openedOnIntroduction) expandIntroduction() },
     })
   </script>
 </body>
