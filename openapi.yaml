@@ -6362,7 +6362,7 @@ components:
       name: locale
       in: query
       required: false
-      description: A language of the career site (`de` or one of its further languages). Defaults to `de`; another value returns 422.
+      description: A language of the career site as published (`de` or one of its published further languages). Defaults to `de`; any other value, including a language that is switched on but not yet published, returns 422.
       schema:
         type: string
         enum: ["de", "en", "fr", "pl", "uk", "tr"]
